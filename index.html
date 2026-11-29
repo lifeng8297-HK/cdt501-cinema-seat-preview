@@ -4,20 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101411">
-  <meta name="description" content="影院选座与三维座位视角的交互原型。">
+  <meta name="description" content="影院选座与三维座位视角的交互原型。" data-i18n-content="description">
   <title>映前 · 影院选座</title>
-  <link rel="stylesheet" href="styles.css?v=12">
-  <script defer src="hall-data.js?v=12"></script>
-  <script defer src="auditorium.js?v=12"></script>
-  <script defer src="analysis-view.js"></script>
-  <script defer src="exit-guide.js"></script>
-  <script defer src="app.js?v=12"></script>
+  <link rel="stylesheet" href="styles.css?v=13">
+  <script defer src="i18n.js?v=13"></script>
+  <script defer src="hall-data.js?v=13"></script>
+  <script defer src="auditorium.js?v=13"></script>
+  <script defer src="analysis-view.js?v=13"></script>
+  <script defer src="exit-guide.js?v=13"></script>
+  <script defer src="app.js?v=13"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="shell topbar-inner">
-      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>映前<span class="brand-en">BEFORE THE FILM</span></div>
-      <span class="prototype">独立课程演示</span>
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span data-i18n="brand">映前</span><span class="brand-en">BEFORE THE FILM</span></div>
+      <div class="topbar-actions">
+        <span class="prototype" data-i18n="publicPrototype">独立课程演示</span>
+        <button type="button" class="quiet-button" id="language-switch" lang="en" aria-label="Switch to English">English</button>
+      </div>
     </div>
   </header>
 
@@ -25,43 +29,43 @@
     <div class="page-heading">
       <div>
         <div class="showtime"><span class="hall" id="hall-tag"></span><span id="cinema-name"></span></div>
-        <h1>影院选座</h1>
+        <h1 data-i18n="heading">影院选座</h1>
       </div>
       <div class="controls">
-        <div class="cinema-picker" role="group" aria-label="影院目录">
-          <label>地区 <select id="region-picker"></select></label>
-          <label>城市 <select id="city-picker"></select></label>
-          <label>影院 <select id="cinema-picker"></select></label>
+        <div class="cinema-picker" role="group" aria-label="影院目录" data-i18n-label="directory">
+          <label data-i18n="region">地区 <select id="region-picker"></select></label>
+          <label data-i18n="city">城市 <select id="city-picker"></select></label>
+          <label data-i18n="cinema">影院 <select id="cinema-picker"></select></label>
         </div>
         <div class="control-line">
-          <div class="mode-switch" role="group" aria-label="影院页面">
-            <button type="button" id="seating-entry">选座</button>
-            <button type="button" id="analysis-entry" aria-controls="analysis-view">俯视与视线分析</button>
+          <div class="mode-switch" role="group" aria-label="影院页面" data-i18n-label="cinemaViews">
+            <button type="button" id="seating-entry" data-i18n="chooseSeats">选座</button>
+            <button type="button" id="analysis-entry" aria-controls="analysis-view" data-i18n="analysisTitle">俯视与视线分析</button>
           </div>
         </div>
       </div>
     </div>
 
     <details class="data-source">
-      <summary>资料来源与估算 <span id="source-status"></span></summary>
+      <summary data-i18n="sources">资料来源与估算 <span id="source-status"></span></summary>
       <div class="source-body">
-        <div class="source-layout" id="source-layout" role="group" aria-label="座位布局口径">
-          <span>座位布局</span>
+        <div class="source-layout" id="source-layout" role="group" aria-label="座位布局口径" data-i18n-label="seatLayout">
+          <span data-i18n="seatLayout">座位布局</span>
           <div class="mode-switch">
-            <button type="button" data-basis="workbook">工作簿重建</button>
-            <button type="button" data-basis="ticket">票务存档</button>
+            <button type="button" data-basis="workbook" data-i18n="workbook">工作簿重建</button>
+            <button type="button" data-basis="ticket" data-i18n="ticket">票务存档</button>
           </div>
         </div>
-        <p><strong>银幕</strong> <span id="screen-source-note"></span> <a id="screen-source" target="_blank" rel="noopener noreferrer">查看出处</a></p>
-        <p><strong>座位图</strong> <span id="seat-source-note"></span> <a id="seat-source" target="_blank" rel="noopener noreferrer">查看出处</a></p>
-        <p><strong>模型参数</strong> <span id="model-parameters"></span></p>
+        <p><strong data-i18n="screen">银幕</strong> <span id="screen-source-note"></span> <a id="screen-source" target="_blank" rel="noopener noreferrer" data-i18n="sourceLink">查看出处</a></p>
+        <p><strong data-i18n="seatMap">座位图</strong> <span id="seat-source-note"></span> <a id="seat-source" target="_blank" rel="noopener noreferrer" data-i18n="sourceLink">查看出处</a></p>
+        <p><strong data-i18n="parameters">模型参数</strong> <span id="model-parameters"></span></p>
       </div>
     </details>
 
     <div class="workspace" id="workspace">
       <section class="panel map-panel" id="map-panel" aria-labelledby="map-title">
         <div class="panel-heading">
-          <h2 id="map-title">座位图</h2>
+          <h2 id="map-title" data-i18n="seatMap">座位图</h2>
           <span class="panel-meta" id="map-meta"></span>
         </div>
         <div class="map" id="map" aria-label="影厅座位图">
@@ -71,11 +75,11 @@
           </div>
           <span id="scroll-hint" class="scroll-hint" hidden>横滑查看两侧座位</span>
         </div>
-        <p id="map-analysis-hint" class="map-analysis-hint" hidden>点任意座位查看分析。需要选座时，返回座位图。</p>
-        <div class="legend" aria-label="座位图例">
-          <span><i class="key available" aria-hidden="true"></i>可预览</span>
-          <span><i class="key selected" aria-hidden="true"></i>已选</span>
-          <span class="preview-only"><i class="key viewing" aria-hidden="true"></i>正在预览</span>
+        <p id="map-analysis-hint" class="map-analysis-hint" data-i18n="analysisHint" hidden>点任意座位查看分析。需要选座时，返回座位图。</p>
+        <div class="legend" aria-label="座位图例" data-i18n-label="seatLegend">
+          <span data-i18n="available"><i class="key available" aria-hidden="true"></i>可预览</span>
+          <span data-i18n="selected"><i class="key selected" aria-hidden="true"></i>已选</span>
+          <span class="preview-only" data-i18n="viewing"><i class="key viewing" aria-hidden="true"></i>正在预览</span>
         </div>
       </section>
 
@@ -89,64 +93,64 @@
         </div>
         <div id="perspective-view" class="perspective-view">
           <div class="viewport" id="viewport">
-            <canvas id="auditorium" tabindex="0" aria-label="三维观影视角。上下方向键前后换排，左右方向键转头。总览时滚轮缩放。"></canvas>
+            <canvas id="auditorium" tabindex="0" aria-label="三维观影视角。上下方向键前后换排，左右方向键转头。总览时滚轮缩放。" data-i18n-label="auditoriumLabel"></canvas>
             <div class="view-vignette" aria-hidden="true"></div>
             <div class="view-seat" id="view-seat" role="status" hidden></div>
             <button type="button" class="camera-button side-camera" id="side-camera" hidden>斜侧看台阶</button>
             <div class="world-seat" id="world-seat" aria-hidden="true" hidden></div>
-            <div class="view-empty" id="view-empty" hidden>选一个座位，即可预览视角</div>
-            <div class="view-error" id="view-error" role="status" hidden>当前浏览器无法渲染三维影厅。仍可使用俯视分析。</div>
+            <div class="view-empty" id="view-empty" data-i18n="emptyView" hidden>选一个座位，即可预览视角</div>
+            <div class="view-error" id="view-error" role="status" data-i18n="viewError" hidden>当前浏览器无法渲染三维影厅。仍可使用俯视分析。</div>
             <div class="view-drag" id="view-drag"><span aria-hidden="true">⟷</span> 拖动环视</div>
             <button type="button" class="camera-button" id="camera-view" hidden>影厅总览</button>
           </div>
           <div class="preview-footer">
             <div class="view-metrics" id="view-metrics" aria-live="polite"></div>
             <div class="preview-actions">
-              <div id="row-navigation" class="row-navigation" role="group" aria-label="前后换排">
-                <button type="button" class="quiet-button" id="row-forward" aria-keyshortcuts="ArrowUp"><span aria-hidden="true">↑</span> 前一排</button>
-                <button type="button" class="quiet-button" id="row-back" aria-keyshortcuts="ArrowDown"><span aria-hidden="true">↓</span> 后一排</button>
+              <div id="row-navigation" class="row-navigation" role="group" aria-label="前后换排" data-i18n-label="rowNavigation">
+                <button type="button" class="quiet-button" id="row-forward" aria-keyshortcuts="ArrowUp" data-i18n="rowForward"><span aria-hidden="true">↑</span> 前一排</button>
+                <button type="button" class="quiet-button" id="row-back" aria-keyshortcuts="ArrowDown" data-i18n="rowBack"><span aria-hidden="true">↓</span> 后一排</button>
               </div>
               <button type="button" class="quiet-button" id="select-viewing">选此座</button>
-              <button type="button" class="quiet-button" id="level-view">平视</button>
-              <button type="button" class="quiet-button" id="reset-view">回正视角</button>
+              <button type="button" class="quiet-button" id="level-view" data-i18n="levelView">平视</button>
+              <button type="button" class="quiet-button" id="reset-view" data-i18n="resetView">回正视角</button>
             </div>
           </div>
         </div>
         <div id="analysis-view" class="analysis-view" hidden>
           <section class="chart" aria-labelledby="plan-heading">
-            <div class="chart-heading"><h3 id="plan-heading">水平视线</h3><span id="analysis-seat" class="panel-meta"></span></div>
-            <canvas id="plan-view" role="img" aria-label="影厅俯视图，显示座位朝向、银幕两端和银幕中心的视线"></canvas>
+            <div class="chart-heading"><h3 id="plan-heading" data-i18n="planHeading">水平视线</h3><span id="analysis-seat" class="panel-meta"></span></div>
+            <canvas id="plan-view" role="img" aria-label="影厅俯视图，显示座位朝向、银幕两端和银幕中心的视线" data-i18n-label="planLabel"></canvas>
             <div class="chart-key">
-              <span class="acoustics-key" hidden><i class="speaker-key"></i>假设扬声器</span>
-              <span class="acoustics-key" hidden><i class="field-key"></i>相对声强</span>
-              <span><i class="center-key"></i>银幕中心</span>
-              <span><i class="eye-key"></i>座位朝向</span>
+              <span class="acoustics-key" data-i18n="speakers" hidden><i class="speaker-key"></i>假设扬声器</span>
+              <span class="acoustics-key" data-i18n="soundLevel" hidden><i class="field-key"></i>相对声强</span>
+              <span data-i18n="screenCenter"><i class="center-key"></i>银幕中心</span>
+              <span data-i18n="seatDirection"><i class="eye-key"></i>座位朝向</span>
             </div>
-            <label class="acoustic-toggle"><input type="checkbox" id="show-acoustics"> 显示假设声场</label>
+            <label class="acoustic-toggle" data-i18n="showAcoustics"><input type="checkbox" id="show-acoustics"> 显示假设声场</label>
           </section>
           <section class="chart" aria-labelledby="profile-heading">
-            <div class="chart-heading"><h3 id="profile-heading">台阶与视线侧剖</h3><span id="profile-rise" class="panel-meta"></span></div>
-            <canvas id="profile-view" role="img" aria-label="等比例侧剖图，显示逐排台阶、座位眼高水平线、字幕视线和银幕中心视线"></canvas>
+            <div class="chart-heading"><h3 id="profile-heading" data-i18n="profileHeading">台阶与视线侧剖</h3><span id="profile-rise" class="panel-meta"></span></div>
+            <canvas id="profile-view" role="img" aria-label="等比例侧剖图，显示逐排台阶、座位眼高水平线、字幕视线和银幕中心视线" data-i18n-label="profileLabel"></canvas>
             <div class="chart-key">
-              <span><i class="tread-key"></i>逐排台阶</span>
-              <span><i class="eye-key"></i>眼高水平线</span>
-              <span><i class="center-key"></i>银幕中心</span>
-              <span><i class="subtitle-key"></i>字幕</span>
+              <span data-i18n="rowSteps"><i class="tread-key"></i>逐排台阶</span>
+              <span data-i18n="eyeLine"><i class="eye-key"></i>眼高水平线</span>
+              <span data-i18n="screenCenter"><i class="center-key"></i>银幕中心</span>
+              <span data-i18n="subtitle"><i class="subtitle-key"></i>字幕</span>
             </div>
           </section>
           <dl id="analysis-metrics" class="analysis-metrics" aria-live="polite"></dl>
           <div class="rise-controls">
-            <label for="rise-margin">起坡余量 C′</label>
+            <label for="rise-margin" data-i18n="riseMargin">起坡余量 C′</label>
             <select id="rise-margin" aria-describedby="rise-range">
               <option value="0">0 cm</option>
               <option value="0.03">3 cm</option>
-              <option value="0.06">6 cm（工作簿默认）</option>
+              <option value="0.06" data-i18n="defaultMargin">6 cm（工作簿默认）</option>
               <option value="0.09">9 cm</option>
               <option value="0.12">12 cm</option>
             </select>
             <span id="rise-range" aria-live="polite"></span>
           </div>
-          <div class="height-key" id="height-key"><span>座位图地面标高</span><span>首排 0 m</span><i aria-hidden="true"></i><span id="last-row-height"></span></div>
+          <div class="height-key" id="height-key"><span data-i18n="mapElevation">座位图地面标高</span><span data-i18n="frontElevation">首排 0 m</span><i aria-hidden="true"></i><span id="last-row-height"></span></div>
           <p class="chart-note" id="chart-note">角度按重建几何估算。仰角为负值时，目标低于座位眼高。</p>
         </div>
       </section>
@@ -154,48 +158,48 @@
 
     <section class="selection" id="seat-selection" aria-labelledby="selection-title">
       <div class="selection-info">
-        <h2 id="selection-title">已选座位 <span id="seat-count"></span></h2>
+        <h2 id="selection-title" data-i18n="selectedSeats">已选座位 <span id="seat-count"></span></h2>
         <p id="selection-status" role="status">最多可选 4 座</p>
       </div>
-      <div class="seat-chips" id="seat-chips" aria-label="已选座位"></div>
+      <div class="seat-chips" id="seat-chips" aria-label="已选座位" data-i18n-label="selectedSeats"></div>
       <div class="selection-actions">
-        <button type="button" class="quiet-button" id="clear-selection">清空</button>
+        <button type="button" class="quiet-button" id="clear-selection" data-i18n="clearSeats">清空</button>
         <button type="button" class="quiet-button" id="preview-selection" aria-controls="perspective-view">预览视角</button>
-        <button type="button" class="book-button" id="book-seats">确认座位</button>
+        <button type="button" class="book-button" id="book-seats" data-i18n="confirmSeats">确认座位</button>
       </div>
     </section>
 
     <section class="panel exit-guide" id="exit-guide" aria-labelledby="exit-title" hidden>
       <div class="panel-heading exit-heading">
-        <div><p class="exit-confirmed" role="status">已完成模拟选座确认</p><h2 id="exit-title" tabindex="-1">疏散路线示意</h2></div>
-        <button type="button" class="quiet-button" id="exit-back">返回座位图</button>
+        <div><p class="exit-confirmed" role="status" data-i18n="bookingComplete">已完成模拟选座确认</p><h2 id="exit-title" tabindex="-1" data-i18n="exitTitle">疏散路线示意</h2></div>
+        <button type="button" class="quiet-button" id="exit-back" data-i18n="backToMap">返回座位图</button>
       </div>
       <p id="exit-cinema" class="exit-cinema"></p>
-      <p class="exit-notice">课程模拟。图中通道和出口为假设。实际疏散请遵循现场安全出口标识和工作人员指引。</p>
+      <p class="exit-notice" data-i18n="exitNotice">课程模拟。图中通道和出口为假设。实际疏散请遵循现场安全出口标识和工作人员指引。</p>
       <div class="exit-layout">
         <figure class="exit-map">
-          <canvas id="exit-map" role="img" aria-label="模拟影厅疏散路线图" aria-describedby="exit-summary"></canvas>
-          <figcaption><span><i class="exit-route-key"></i>示意路线</span><span><b class="exit-door-key">A</b>示意出口编号</span></figcaption>
+          <canvas id="exit-map" role="img" aria-label="模拟影厅疏散路线图" aria-describedby="exit-summary" data-i18n-label="exitMapLabel"></canvas>
+          <figcaption><span data-i18n="exitRoute"><i class="exit-route-key"></i>示意路线</span><span data-i18n="exitMarker"><b class="exit-door-key">A</b>示意出口编号</span></figcaption>
         </figure>
         <div class="exit-details">
-          <label for="exit-seat">起点座位</label>
+          <label for="exit-seat" data-i18n="startingSeat">起点座位</label>
           <select id="exit-seat"></select>
           <p id="exit-summary" class="exit-summary" aria-live="polite"></p>
           <ol class="exit-steps" id="exit-steps"></ol>
-          <button type="button" class="quiet-button" id="exit-analysis">分析此座</button>
+          <button type="button" class="quiet-button" id="exit-analysis" data-i18n="analyzeSeat">分析此座</button>
         </div>
       </div>
     </section>
 
     <dialog id="booking-dialog" aria-labelledby="booking-title">
       <form method="dialog">
-        <h2 id="booking-title">确认所选座位</h2>
+        <h2 id="booking-title" data-i18n="bookingTitle">确认所选座位</h2>
         <p id="booking-hall"></p>
         <p id="booking-seats" class="booking-seats"></p>
-        <p class="booking-note">课程原型，仅模拟确认。</p>
+        <p class="booking-note" data-i18n="bookingNote">课程原型，仅模拟确认。</p>
         <div class="selection-actions booking-actions">
-          <button type="submit" value="cancel" class="quiet-button" autofocus>返回</button>
-          <button type="submit" value="confirm" class="book-button">确认模拟选座</button>
+          <button type="submit" value="cancel" class="quiet-button" data-i18n="back" autofocus>返回</button>
+          <button type="submit" value="confirm" class="book-button" data-i18n="confirmDemo">确认模拟选座</button>
         </div>
       </form>
     </dialog>

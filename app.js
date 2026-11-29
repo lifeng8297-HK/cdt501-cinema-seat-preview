@@ -1,5 +1,6 @@
 (() => {
   const seatLimit = 4;
+  const { t, place, venue, format, isEnglish, screenNote, seatNote } = CinemaLanguage;
   const halls = new Map(Auditorium.halls.map(hall => [hall.id, hall]));
   const cases = Auditorium.halls.filter(hall => hall.basis === 'workbook');
   const sessions = new Map(Auditorium.halls.map(hall => [hall.id, {
@@ -26,6 +27,7 @@
   let previewTimer;
   let returningToMap = false;
   let confirmedSeats;
+  let selectionNotice = false;
 
   const get = id => document.getElementById(id);
   const grid = get('seat-grid');
@@ -66,6 +68,7 @@
   const regionPicker = get('region-picker');
   const cityPicker = get('city-picker');
   const cinemaPicker = get('cinema-picker');
+  const languageSwitch = get('language-switch');
   const seatButtons = new Map();
   const chipButtons = new Map();
 
@@ -104,14 +107,15 @@
   function syncCinemaPickers() {
     const regions = [...new Set(cases.map(item => item.region))];
     regionPicker.replaceChildren(...regions.map(region =>
-      new Option(`${region} · ${cases.filter(item => item.region === region).length} 家`, region)));
+      new Option(t('regionOption', place(region), cases.filter(item => item.region === region).length), region)));
     regionPicker.value = hall.region;
     const regionalCases = cases.filter(item => item.region === hall.region);
-    const cities = [...new Set(regionalCases.map(item => item.city))].sort((a, b) => a.localeCompare(b, 'zh-CN'));
-    cityPicker.replaceChildren(...cities.map(city => new Option(city, city)));
+    const cities = [...new Set(regionalCases.map(item => item.city))]
+      .sort((a, b) => place(a).localeCompare(place(b), document.documentElement.lang));
+    cityPicker.replaceChildren(...cities.map(city => new Option(place(city), city)));
     cityPicker.value = hall.city;
     cinemaPicker.replaceChildren(...regionalCases.filter(item => item.city === hall.city)
-      .map(item => new Option(item.name, item.caseId)));
+      .map(item => new Option(venue(item), item.caseId)));
     cinemaPicker.value = hall.caseId;
   }
   regionPicker.addEventListener('change', () => {
@@ -126,6 +130,7 @@
     const option = profileFor(cinemaPicker.value, hall.basis);
     if (option) changeHall(option);
   });
+  CinemaLanguage.apply();
   syncCinemaPickers();
   for (const button of basisButtons) {
     button.addEventListener('click', () => changeHall(profileFor(hall.caseId, button.dataset.basis)));
@@ -157,8 +162,6 @@
         button.className = 'seat';
         button.textContent = seat.number;
         button.style.gridColumn = seat.slot + 1;
-        button.setAttribute('aria-label', `${seat.row} 排 ${seat.number} 座`);
-        button.title = `${seat.row} 排 ${seat.number} 座 · 地面 +${floor.toFixed(2)} m · 眼高 +${(floor + hall.eyeHeight).toFixed(2)} m（相对首排地面）`;
         button.addEventListener('click', () => {
           if (mode === 'preview' && view === 'analysis') inspectSeat(seat);
           else toggleSeat(seat.id);
@@ -173,15 +176,28 @@
     grid.style.setProperty('--columns', hall.columns);
     grid.style.setProperty('--map-spacing', `calc(2 * var(--row-label-width) + ${hall.columns + 1} * var(--seat-gap))`);
     grid.replaceChildren(rows);
+    localizeSeatMap();
     seatScroll.scrollLeft = Math.max(0, (seatScroll.scrollWidth - seatScroll.clientWidth) / 2);
     seatScroll.scrollTop = 0;
     get('map').style.setProperty('--screen-span', `${Math.round(hall.screen.width / hall.width * 100)}%`);
     get('map').style.setProperty('--screen-arch', hall.screen.curve ? '50% 50% 0 0 / 95% 95% 0 0' : '7% 7% 0 0 / 15% 15% 0 0');
   }
 
+  function seatLabel(seat) {
+    return t('rowSeat', seat.row, seat.number);
+  }
+
+  function localizeSeatMap() {
+    for (const [id, button] of seatButtons) {
+      const seat = hall.seatMap.get(id);
+      const label = seatLabel(seat);
+      button.setAttribute('aria-label', label);
+      button.title = t('seatDetails', label, seat.floor.toFixed(2), (seat.floor + hall.eyeHeight).toFixed(2));
+    }
+  }
+
   const emptySelection = document.createElement('span');
   emptySelection.className = 'selection-empty';
-  emptySelection.textContent = '尚未选座';
   chips.append(emptySelection);
 
   function metric(parent, label, list = false) {
@@ -189,24 +205,26 @@
     const value = document.createElement(list ? 'dd' : 'strong');
     if (list) {
       const term = document.createElement('dt');
-      term.textContent = label;
+      term.dataset.i18n = label;
+      term.textContent = t(label);
       container.append(term);
     } else {
-      container.append(label);
+      container.dataset.i18n = label;
+      container.append(t(label));
     }
     container.append(value);
     get(parent).append(container);
     return value;
   }
-  const distanceValue = metric('view-metrics', '距银幕中心（水平）');
-  const angleValue = metric('view-metrics', '水平偏角');
-  const viewEyeValue = metric('view-metrics', '眼高（相对首排地面）');
-  const sideValue = metric('analysis-metrics', '水平偏角', true);
-  const spanValue = metric('analysis-metrics', '银幕水平张角', true);
-  const centerValue = metric('analysis-metrics', '银幕中心仰角', true);
-  const subtitleValue = metric('analysis-metrics', '字幕仰角', true);
-  const floorValue = metric('analysis-metrics', '地面标高', true);
-  const eyeValue = metric('analysis-metrics', '坐姿眼高（相对首排）', true);
+  const distanceValue = metric('view-metrics', 'distance');
+  const angleValue = metric('view-metrics', 'offset');
+  const viewEyeValue = metric('view-metrics', 'eyeHeight');
+  const sideValue = metric('analysis-metrics', 'offset', true);
+  const spanValue = metric('analysis-metrics', 'screenSpan', true);
+  const centerValue = metric('analysis-metrics', 'centerAngle', true);
+  const subtitleValue = metric('analysis-metrics', 'subtitleAngle', true);
+  const floorValue = metric('analysis-metrics', 'floorElevation', true);
+  const eyeValue = metric('analysis-metrics', 'seatedEyeHeight', true);
 
   function angleText(value) {
     const display = Math.abs(value) < 0.05 ? 0 : value;
@@ -221,8 +239,9 @@
     element.append(detail);
   }
 
-  function announce(message = `最多可选 ${seatLimit} 座`, notice = false) {
-    status.textContent = message;
+  function announce(notice = false) {
+    selectionNotice = notice;
+    status.textContent = t(notice ? 'seatLimitReached' : 'seatLimit', seatLimit);
     status.classList.toggle('notice', notice);
   }
 
@@ -233,7 +252,7 @@
       if (follow && id === viewing) changeView(Array.from(selected).at(-1));
     } else {
       if (selected.size >= seatLimit) {
-        announce(`已选满 ${seatLimit} 座，请先取消一个座位`, true);
+        announce(true);
         return;
       }
       selected.add(id);
@@ -313,7 +332,6 @@
         button.type = 'button';
         button.className = 'seat-chip';
         button.textContent = id;
-        button.setAttribute('aria-label', `预览座位 ${id}`);
         button.addEventListener('click', () => {
           changeView(id);
           render();
@@ -322,9 +340,11 @@
         chipButtons.set(id, button);
       }
       button.disabled = mode === 'map';
+      button.setAttribute('aria-label', t('previewChip', id));
       button.setAttribute('aria-pressed', mode === 'preview' && id === session.viewing);
     }
     emptySelection.hidden = session.selected.size > 0;
+    emptySelection.textContent = t('noSeat');
   }
 
   function detectOverflow() {
@@ -332,18 +352,18 @@
     const vertical = seatScroll.scrollHeight > seatScroll.clientHeight + 1;
     const hint = get('scroll-hint');
     hint.hidden = !horizontal && !vertical;
-    hint.textContent = horizontal && vertical ? '滑动查看全部排号和座位' : horizontal ? '横滑查看两侧座位' : '上下滑动查看其他排';
+    hint.textContent = t(horizontal && vertical ? 'scrollBoth' : horizontal ? 'scrollSides' : 'scrollRows');
   }
 
   function renderSources() {
-    get('hall-tag').textContent = hall.format;
-    get('cinema-name').textContent = hall.name;
-    get('source-status').textContent = hall.basis === 'ticket' ? '票务座位图 · 几何估算' :
-      hall.genericModel ? '公开规格 · 简化模型' : '工作簿重建 · 几何估算';
+    get('hall-tag').textContent = format(hall.format);
+    get('cinema-name').textContent = venue(hall);
+    get('source-status').textContent = t(hall.basis === 'ticket' ? 'archiveEstimate' :
+      hall.genericModel ? 'publicEstimate' : 'workbookEstimate');
     get('source-layout').hidden = !halls.has(hall.caseId);
     for (const button of basisButtons) button.setAttribute('aria-pressed', hall.basis === button.dataset.basis);
-    get('screen-source-note').textContent = hall.screenNote;
-    get('seat-source-note').textContent = hall.seatNote;
+    get('screen-source-note').textContent = screenNote(hall);
+    get('seat-source-note').textContent = seatNote(hall);
     const screenLink = get('screen-source');
     screenLink.hidden = !hall.screenSource;
     if (hall.screenSource) screenLink.href = hall.screenSource;
@@ -351,8 +371,10 @@
     seatLink.hidden = !hall.seatSource;
     if (hall.seatSource) seatLink.href = hall.seatSource;
     else seatLink.removeAttribute('href');
-    const intro = hall.genericModel ? '依据登记容量和银幕尺寸建立简化模型。' : '按《影厅几何数据》估算。';
-    get('model-parameters').textContent = `${intro} 首排距幕 ${hall.firstRow.toFixed(2)} m，幕下沿 ${hall.screen.bottom.toFixed(2)} m，排距 ${hall.spacing.toFixed(2)} m，座距 ${hall.pitch.toFixed(2)} m，眼高 ${hall.eyeHeight.toFixed(2)} m。逐排标高按基础视线超高 ${hall.clearance.toFixed(2)} m 加高靠背椅余量 ${hall.extraClearance.toFixed(2)} m 递推。弧深 ${hall.screen.curve.toFixed(2)} m 与字幕基线（画面下方 5%）为示意。`;
+    const intro = t(hall.genericModel ? 'modelGeneric' : 'modelWorkbook');
+    const inputs = [hall.firstRow, hall.screen.bottom, hall.spacing, hall.pitch, hall.eyeHeight,
+      hall.clearance, hall.extraClearance, hall.screen.curve];
+    get('model-parameters').textContent = intro + ' ' + t('modelValues', ...inputs.map(value => value.toFixed(2)));
   }
 
   function recenter() {
@@ -440,11 +462,12 @@
     const seat = model.seatMap.get(exitSeat.value);
     const route = ExitGuide.route(model, seat);
     const { exit, distance } = route;
-    get('exit-summary').textContent = `示意出口 ${exit.id} · ${exit.label}。模型平面距离 ${distance.toFixed(1)} m。`;
+    get('exit-cinema').textContent = venue(model);
+    get('exit-summary').textContent = t('exitSummary', exit.id, t('exit' + exit.id), distance.toFixed(1));
     const steps = [
-      `从 ${seat.row} 排 ${seat.number} 座进入本排通道。`,
-      `面向银幕，沿本排往${exit.side}侧通道。`,
-      `沿侧通道往${exit.end}，到达示意出口 ${exit.id}。`
+      t('exitFirst', seatLabel(seat)),
+      t(exit.x < 0 ? 'exitLeft' : 'exitRight'),
+      t(exit.towardScreen ? 'exitFront' : 'exitRear', exit.id)
     ];
     get('exit-steps').replaceChildren(...steps.map(step => {
       const item = document.createElement('li');
@@ -460,8 +483,7 @@
     const seats = Array.from(session.selected, id => hall.seatMap.get(id));
     if (!seats.length) return;
     confirmedSeats = { hall, seats };
-    get('exit-cinema').textContent = hall.name;
-    exitSeat.replaceChildren(...seats.map(seat => new Option(`${seat.row} 排 ${seat.number} 座`, seat.id)));
+    exitSeat.replaceChildren(...seats.map(seat => new Option(seatLabel(seat), seat.id)));
     if (session.selected.has(session.viewing)) exitSeat.value = session.viewing;
     mode = 'exit';
     render();
@@ -490,8 +512,8 @@
     get('analysis-view').hidden = view !== 'analysis';
     seatingEntry.setAttribute('aria-pressed', !showingRoute && view !== 'analysis');
     analysisEntry.setAttribute('aria-pressed', analyzing);
-    get('preview-title').textContent = view === 'analysis' ? '俯视与视线分析' : '座位视角预览';
-    pairedView.textContent = analyzing ? '预览此座' : '分析此座';
+    get('preview-title').textContent = t(view === 'analysis' ? 'analysisTitle' : 'previewTitle');
+    pairedView.textContent = t(analyzing ? 'previewSeat' : 'analyzeSeat');
     pairedView.disabled = !seat;
     get('map-analysis-hint').hidden = !analyzing;
     for (const picker of [regionPicker, cityPicker, cinemaPicker]) picker.disabled = showingRoute || picker.options.length === 1;
@@ -508,10 +530,9 @@
       button.classList.toggle('selected', session.selected.has(id));
       button.classList.toggle('viewing', previewing && id === session.viewing);
     }
-    const screenWidth = `${hall.screen.width.toFixed(2)} m`;
-    get('map').setAttribute('aria-label', `${hall.label}座位图`);
-    get('map-meta').textContent = `${hall.rows.length} 排 · ${hall.seatMap.size} ${hall.basis === 'workbook' ? '个模型座位' : '座'}`;
-    get('screen-mark-label').textContent = `银幕 · ${screenWidth}`;
+    get('map').setAttribute('aria-label', t('seatMapLabel', isEnglish() ? venue(hall) : hall.label));
+    get('map-meta').textContent = t(hall.basis === 'workbook' ? 'mapModelCount' : 'mapSeatCount', hall.rows.length, hall.seatMap.size);
+    get('screen-mark-label').textContent = t('screenWidth', hall.screen.width.toFixed(2));
     get('preview-meta').textContent = `${hall.screen.width.toFixed(2)} × ${hall.screen.height.toFixed(2)} m`;
     renderSources();
     syncChips();
@@ -519,9 +540,9 @@
     clear.disabled = !session.selected.size;
     bookSeats.disabled = !session.selected.size;
     previewSelection.disabled = returningToMap || (!focusedPreview && !(analyzing ? seat : session.selected.size));
-    previewSelection.textContent = focusedPreview ? '返回座位图' : '预览视角';
+    previewSelection.textContent = t(focusedPreview ? 'backToMap' : 'preview');
     selectViewing.hidden = !seat || !renderer || session.overview;
-    selectViewing.textContent = session.selected.has(session.viewing) ? '取消此座' : '选此座';
+    selectViewing.textContent = t(session.selected.has(session.viewing) ? 'deselectSeat' : 'selectSeat');
     viewport.classList.toggle('empty', !seat && !session.overview);
     viewport.classList.toggle('overview', session.overview);
     canvas.tabIndex = renderer ? 0 : -1;
@@ -530,24 +551,26 @@
     rowBack.disabled = !seat || seat.row === hall.rows.length;
     get('view-empty').hidden = Boolean(seat) || session.overview || !renderer;
     get('view-drag').hidden = !renderer || (!seat && !session.overview);
-    get('view-drag').textContent = session.overview ? '滚轮缩放 · 点座入座' : '点座换位 · 拖动环视';
+    get('view-drag').textContent = t(session.overview ? 'overviewTip' : 'seatTip');
     get('view-seat').hidden = !renderer || (!seat && !session.overview);
-    get('view-seat').textContent = session.overview ? (session.side ? '斜侧 · 台阶' : '影厅总览') : seat ? `${seat.row} 排 · ${seat.number} 座` : '';
+    get('view-seat').textContent = session.overview ? t(session.side ? 'sideView' : 'overview') :
+      seat ? t('viewBadge', seat.row, seat.number) : '';
     sideCamera.hidden = !session.overview || !renderer;
-    sideCamera.textContent = session.side ? '返回总览' : '斜侧看台阶';
+    sideCamera.textContent = t(session.side ? 'backToOverview' : 'showSideView');
     cameraToggle.hidden = !renderer;
     cameraToggle.disabled = session.overview && !seat;
-    cameraToggle.textContent = session.overview ? (seat ? `进入 ${seat.id} 视角` : '选座后进入视角') : '影厅总览';
+    cameraToggle.textContent = session.overview ? t(seat ? 'enterSeat' : 'enterAfterSelection', seat?.id) : t('overview');
     worldSeat.textContent = seat?.id ?? '';
     if (!seat || !renderer) worldSeat.hidden = true;
-    get('analysis-seat').textContent = seat ? `${seat.row} 排 ${seat.number} 座` : '尚未选座';
-    get('profile-rise').textContent = seat ? `${seat.row} 排地面 +${seat.floor.toFixed(2)} m` : '标高相对首排';
+    get('analysis-seat').textContent = seat ? seatLabel(seat) : t('noSeat');
+    get('profile-rise').textContent = seat ? t('rowElevation', seat.row, seat.floor.toFixed(2)) : t('elevationReference');
     const rises = hall.treads.map(tread => tread.height);
     const lastRise = rises.at(-1).toFixed(2);
     const highestStep = Math.max(...rises.slice(1).map((rise, i) => rise - rises[i]));
     riseMargin.value = String(hall.extraClearance);
-    get('rise-range').textContent = `末排高 +${lastRise} m · 最大排间高差 ${highestStep.toFixed(3)} m（估算）`;
-    get('last-row-height').textContent = `末排 +${lastRise} m`;
+    get('rise-range').textContent = t('riseRange', lastRise, highestStep.toFixed(3));
+    get('last-row-height').textContent = t('lastElevation', lastRise);
+    get('chart-note').textContent = t(acoustics.checked ? 'acousticsNote' : 'chartNote');
     get('view-metrics').hidden = !seat;
     get('analysis-metrics').hidden = !seat;
     if (seat) {
@@ -557,7 +580,7 @@
       viewEyeValue.textContent = `+${eye.toFixed(2)} m`;
       floorValue.textContent = `+${seat.floor.toFixed(2)} m`;
       eyeValue.textContent = `+${eye.toFixed(2)} m`;
-      reportAngle(sideValue, Math.abs(angle), Math.abs(angle) < 0.05 ? '' : angle > 0 ? '向右' : '向左');
+      reportAngle(sideValue, Math.abs(angle), Math.abs(angle) < 0.05 ? '' : t(angle > 0 ? 'rightward' : 'leftward'));
       reportAngle(spanValue, span);
       reportAngle(centerValue, centerElevation);
       reportAngle(subtitleValue, subtitleElevation);
@@ -636,6 +659,18 @@
   }
 
   seatingEntry.addEventListener('click', leavePreview);
+  languageSwitch.addEventListener('click', () => {
+    CinemaLanguage.select(isEnglish() ? 'zh' : 'en');
+    CinemaLanguage.apply();
+    syncCinemaPickers();
+    localizeSeatMap();
+    announce(selectionNotice);
+    render();
+    if (mode === 'exit') {
+      for (const option of exitSeat.options) option.text = seatLabel(confirmedSeats.hall.seatMap.get(option.value));
+      drawExitRoute();
+    }
+  });
   analysisEntry.addEventListener('click', showAnalysis);
   pairedView.addEventListener('click', () => {
     if (view === 'analysis') enterPreview(true);
@@ -658,11 +693,8 @@
     if (session.viewing) toggleSeat(session.viewing, false);
   });
   bookSeats.addEventListener('click', () => {
-    get('booking-hall').textContent = hall.name;
-    get('booking-seats').textContent = Array.from(session.selected, id => {
-      const seat = hall.seatMap.get(id);
-      return `${seat.row} 排 ${seat.number} 座`;
-    }).join(' · ');
+    get('booking-hall').textContent = venue(hall);
+    get('booking-seats').textContent = Array.from(session.selected, id => seatLabel(hall.seatMap.get(id))).join(' · ');
     booking.returnValue = '';
     booking.showModal();
   });
@@ -706,9 +738,7 @@
 
   acoustics.addEventListener('change', () => {
     for (const label of document.querySelectorAll('.acoustics-key')) label.hidden = !acoustics.checked;
-    get('chart-note').textContent = acoustics.checked
-      ? '声场使用假设的扬声器位置。角度按重建几何估算，负仰角表示目标低于座位眼高。'
-      : '角度按重建几何估算。仰角为负值时，目标低于座位眼高。';
+    get('chart-note').textContent = t(acoustics.checked ? 'acousticsNote' : 'chartNote');
     scheduleDraw();
   });
 
@@ -796,5 +826,6 @@
   });
   for (const element of [viewport, plan, profile, seatScroll, grid]) resize.observe(element);
   buildSeatMap();
+  announce();
   initializeView();
 })();

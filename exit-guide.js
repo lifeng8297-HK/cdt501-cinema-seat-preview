@@ -4,10 +4,10 @@ const ExitGuide = (() => {
     const front = hall.screen.z + 2.65;
     const back = hall.length - 0.85;
     return [
-      { id: 'A', x: -edge, z: front, label: '左前出口', side: '左', end: '银幕方向' },
-      { id: 'B', x: edge, z: front, label: '右前出口', side: '右', end: '银幕方向' },
-      { id: 'C', x: -edge, z: back, label: '左后出口', side: '左', end: '后排方向' },
-      { id: 'D', x: edge, z: back, label: '右后出口', side: '右', end: '后排方向' }
+      { id: 'A', x: -edge, z: front, towardScreen: true },
+      { id: 'B', x: edge, z: front, towardScreen: true },
+      { id: 'C', x: -edge, z: back, towardScreen: false },
+      { id: 'D', x: edge, z: back, towardScreen: false }
     ];
   }
 
@@ -47,7 +47,7 @@ const ExitGuide = (() => {
     ctx.textBaseline = 'middle';
     ctx.font = '12px system-ui, sans-serif';
     ctx.fillStyle = '#b8cbbc';
-    ctx.fillText('银幕', width / 2, top - 11);
+    ctx.fillText(CinemaLanguage.t('screen'), width / 2, top - 11);
     ctx.fillRect(width / 2 - hall.screen.width * scale / 2, top + 4, hall.screen.width * scale, 2);
 
     const seatSize = Math.max(1.5, hall.pitch * scale * 0.74);

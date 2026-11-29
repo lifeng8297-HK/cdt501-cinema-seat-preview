@@ -202,6 +202,7 @@ const Auditorium = (() => {
   }
 
   function makeFilmFrame(screen) {
+    const { t, isEnglish } = CinemaLanguage;
     const canvas = document.createElement('canvas');
     canvas.width = 1024;
     canvas.height = 428;
@@ -272,20 +273,22 @@ const Auditorium = (() => {
     projection.drawImage(canvas, (surface.width - canvas.width * scale) / 2,
       (surface.height - canvas.height * scale) / 2, canvas.width * scale, canvas.height * scale);
     projection.fillStyle = '#e9f0d6';
-    projection.font = '600 54px Microsoft YaHei, sans-serif';
-    projection.fillText('星际回声', left + imageWidth * 0.085, top + imageHeight * 0.43);
-    projection.fillStyle = '#d6e8d4';
-    projection.font = '500 17px system-ui, sans-serif';
-    projection.letterSpacing = '5px';
-    projection.fillText('ECHOES OF ORBIT', left + imageWidth * 0.09, top + imageHeight * 0.43 + 37);
+    projection.font = '600 54px system-ui, Microsoft YaHei, sans-serif';
+    projection.fillText(t('filmName'), left + imageWidth * 0.085, top + imageHeight * 0.43, imageWidth * 0.8);
+    if (!isEnglish()) {
+      projection.fillStyle = '#d6e8d4';
+      projection.font = '500 17px system-ui, sans-serif';
+      projection.letterSpacing = '5px';
+      projection.fillText('ECHOES OF ORBIT', left + imageWidth * 0.09, top + imageHeight * 0.43 + 37);
+    }
     projection.restore();
-    projection.font = '500 23px Microsoft YaHei, sans-serif';
+    projection.font = '500 23px system-ui, Microsoft YaHei, sans-serif';
     projection.textAlign = 'center';
     projection.textBaseline = 'alphabetic';
     projection.strokeStyle = '#0a1818';
     projection.lineWidth = 4;
     projection.fillStyle = '#f7f4df';
-    const cue = '信号来自轨道的另一侧。';
+    const cue = t('filmCue');
     const subtitleY = surface.height * (1 - (subtitleHeight(screen) - screen.bottom) / screen.height);
     projection.strokeText(cue, surface.width / 2, subtitleY);
     projection.fillText(cue, surface.width / 2, subtitleY);
@@ -366,19 +369,25 @@ const Auditorium = (() => {
 
     let rowEnds;
     let renderedHall;
+    let renderedEnglish;
     let camera;
     const roomAssets = new Map();
     function setHall(hall) {
-      if (renderedHall === hall) return;
-      const assets = roomAssets.get(hall) ?? { mesh: buildRoom(hall), film: makeFilmFrame(hall.screen) };
+      const english = CinemaLanguage.isEnglish();
+      if (renderedHall === hall && renderedEnglish === english) return;
+      const assets = roomAssets.get(hall) ?? { mesh: buildRoom(hall), frames: new Map() };
       roomAssets.delete(hall);
       roomAssets.set(hall, assets);
       if (roomAssets.size > 3) roomAssets.delete(roomAssets.keys().next().value);
-      const { mesh, film } = assets;
-      gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, film);
-      rowEnds = mesh.rowEnds;
+      const { mesh, frames } = assets;
+      if (renderedHall !== hall) {
+        gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
+        rowEnds = mesh.rowEnds;
+      }
+      if (!frames.has(english)) frames.set(english, makeFilmFrame(hall.screen));
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, frames.get(english));
       renderedHall = hall;
+      renderedEnglish = english;
     }
 
     function draw(hall, pose, moving, seat) {

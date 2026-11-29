@@ -136,7 +136,7 @@ const AnalysisView = (() => {
     ctx.strokeStyle = '#d1f5d2';
     ctx.lineWidth = 2.3;
     ctx.stroke();
-    text(ctx, '银幕', width / 2, 10, '#dce9dc', 'center');
+    text(ctx, CinemaLanguage.t('screen'), width / 2, 10, '#dce9dc', 'center');
     dot(ctx, center, 2.4, '#d1f5d2');
 
     if (!showAcoustics) return;
@@ -158,8 +158,10 @@ const AnalysisView = (() => {
     // The section follows the chosen seat's horizontal sightline to the screen center.
     const sectionStretch = seat ? metrics.distance / (seat.z - screen.z) : 1;
     const depth = (hall.length - screen.z) * sectionStretch;
-    const unit = Math.min((height - 36) / Math.max(top, metrics?.eye ?? 0), (width - 52) / depth);
-    const screenX = width - 34;
+    const { t, isEnglish } = CinemaLanguage;
+    const labelSpace = isEnglish() ? 60 : 34;
+    const unit = Math.min((height - 36) / Math.max(top, metrics?.eye ?? 0), (width - labelSpace - 24) / depth);
+    const screenX = width - labelSpace;
     const floorY = height - 24;
     const point = (z, y) => [screenX - (z - screen.z) * sectionStretch * unit, floorY - y * unit];
     const steps = treads.flatMap(({ start, end, height }, index) => [
@@ -178,8 +180,8 @@ const AnalysisView = (() => {
     ctx.strokeStyle = '#b89b74';
     ctx.lineWidth = 1.6;
     ctx.stroke();
-    text(ctx, '首排', point(hall.rows[0][0].z, 0)[0], floorY + 13, referenceColor, 'center');
-    text(ctx, '末排', point(hall.rows.at(-1)[0].z, 0)[0], floorY + 13, referenceColor, 'center');
+    text(ctx, t('frontRow'), point(hall.rows[0][0].z, 0)[0], floorY + 13, referenceColor, 'center');
+    text(ctx, t('backRow'), point(hall.rows.at(-1)[0].z, 0)[0], floorY + 13, referenceColor, 'center');
 
     const screenTop = point(screen.z, top);
     const screenBottom = point(screen.z, screen.bottom);
@@ -204,8 +206,8 @@ const AnalysisView = (() => {
     dot(ctx, subtitle, 3.0, subtitleColor);
     text(ctx, seat.id, eye[0], eye[1] - 13, activeColor, 'center');
     const gap = center[1] + 14 - subtitle[1];
-    text(ctx, '中心', center[0] + 7, center[1] - Math.max(0, gap / 2), centerColor);
-    text(ctx, '字幕', subtitle[0] + 7, subtitle[1] + Math.max(0, gap / 2), subtitleColor);
+    text(ctx, t('chartCenter'), center[0] + 7, center[1] - Math.max(0, gap / 2), centerColor);
+    text(ctx, t('subtitle'), subtitle[0] + 7, subtitle[1] + Math.max(0, gap / 2), subtitleColor);
   }
 
   return { plan, profile };
