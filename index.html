@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#101411">
   <meta name="description" content="影院选座与三维座位视角的交互原型。">
   <title>映前 · 影院选座</title>
-  <link rel="stylesheet" href="styles.css?v=10">
-  <script defer src="hall-data.js"></script>
-  <script defer src="auditorium.js?v=10"></script>
+  <link rel="stylesheet" href="styles.css?v=11">
+  <script defer src="hall-data.js?v=11"></script>
+  <script defer src="auditorium.js?v=11"></script>
   <script defer src="analysis-view.js"></script>
   <script defer src="exit-guide.js"></script>
-  <script defer src="app.js?v=10"></script>
+  <script defer src="app.js?v=11"></script>
 </head>
 <body>
   <header class="topbar">
@@ -28,9 +28,10 @@
         <h1>影院选座</h1>
       </div>
       <div class="controls">
-        <div class="control-line">
-          <span>影厅</span>
-          <div class="mode-switch" id="hall-switch" role="group" aria-label="影厅类型"></div>
+        <div class="cinema-picker" role="group" aria-label="影院目录">
+          <label>地区 <select id="region-picker"></select></label>
+          <label>城市 <select id="city-picker"></select></label>
+          <label>影院 <select id="cinema-picker"></select></label>
         </div>
         <div class="control-line">
           <div class="mode-switch" role="group" aria-label="影院页面">

@@ -367,11 +367,14 @@ const Auditorium = (() => {
     let rowEnds;
     let renderedHall;
     let camera;
-    const roomAssets = new WeakMap();
+    const roomAssets = new Map();
     function setHall(hall) {
       if (renderedHall === hall) return;
-      if (!roomAssets.has(hall)) roomAssets.set(hall, { mesh: buildRoom(hall), film: makeFilmFrame(hall.screen) });
-      const { mesh, film } = roomAssets.get(hall);
+      const assets = roomAssets.get(hall) ?? { mesh: buildRoom(hall), film: makeFilmFrame(hall.screen) };
+      roomAssets.delete(hall);
+      roomAssets.set(hall, assets);
+      if (roomAssets.size > 3) roomAssets.delete(roomAssets.keys().next().value);
+      const { mesh, film } = assets;
       gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, film);
       rowEnds = mesh.rowEnds;

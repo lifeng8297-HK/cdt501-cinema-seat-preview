@@ -36,7 +36,7 @@ main { padding: 39px 0 34px; }
 .showtime { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: #c7d0c3; font-size: 14px; }
 .hall { padding: 4px 8px; border: 1px solid #465740; border-radius: 5px; color: #d7ecc6; font-size: 12px; }
 h1 { margin: 10px 0 0; font-size: clamp(36px, 5vw, 56px); line-height: 1.15; letter-spacing: -.055em; font-weight: 750; }
-.controls { display: grid; justify-items: end; gap: 7px; }
+.controls { display: grid; justify-items: end; gap: 7px; min-width: 0; }
 .control-line { display: flex; align-items: center; gap: 9px; }
 .control-line > span { color: var(--muted); font-size: 13px; }
 .mode-switch { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: 10px; background: #171d17; }
@@ -239,3 +239,11 @@ button.seat-chip:hover { border-color: var(--accent); }
   .legend { gap: 8px 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .seat { transition: none; } }
+.cinema-picker { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 8px; min-width: 0; }
+.cinema-picker label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; min-width: 0; }
+.cinema-picker select { min-width: 0; max-width: 280px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 7px; background: #202e23; color: var(--ink); font: inherit; font-size: 13px; }
+@media (max-width: 750px) {
+  .cinema-picker { max-width: 100%; grid-template-columns: 1fr 1fr; }
+  .cinema-picker label:last-child { grid-column: 1 / -1; }
+  .cinema-picker select { width: 100%; max-width: none; }
+}

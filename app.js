@@ -7,7 +7,8 @@
     overview: ['#overview', '#tiers'].includes(location.hash), side: location.hash === '#tiers'
   }]));
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let hall = profileFor(cases[0].caseId, new URLSearchParams(location.search).get('layout'));
+  const parameters = new URLSearchParams(location.search);
+  let hall = profileFor(parameters.get('cinema'), parameters.get('layout')) ?? profileFor('dg-gt', parameters.get('layout'));
   let session = sessions.get(hall.id);
   let mode = ['#overview', '#tiers', '#preview', '#analysis'].includes(location.hash) ? 'preview' : 'map';
   let view = location.hash === '#analysis' ? 'analysis' : '3d';
@@ -61,7 +62,9 @@
   const exitMap = get('exit-map');
   const exitSeat = get('exit-seat');
   const basisButtons = Array.from(document.querySelectorAll('[data-basis]'));
-  const hallButtons = new Map();
+  const regionPicker = get('region-picker');
+  const cityPicker = get('city-picker');
+  const cinemaPicker = get('cinema-picker');
   const seatButtons = new Map();
   const chipButtons = new Map();
 
@@ -97,14 +100,32 @@
     };
   }
 
-  for (const option of cases) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = option.label;
-    button.addEventListener('click', () => changeHall(profileFor(option.caseId, hall.basis)));
-    get('hall-switch').append(button);
-    hallButtons.set(option.caseId, button);
+  function syncCinemaPickers() {
+    const regions = [...new Set(cases.map(item => item.region))];
+    regionPicker.replaceChildren(...regions.map(region =>
+      new Option(`${region} · ${cases.filter(item => item.region === region).length} 家`, region)));
+    regionPicker.value = hall.region;
+    const regionalCases = cases.filter(item => item.region === hall.region);
+    const cities = [...new Set(regionalCases.map(item => item.city))].sort((a, b) => a.localeCompare(b, 'zh-CN'));
+    cityPicker.replaceChildren(...cities.map(city => new Option(city, city)));
+    cityPicker.value = hall.city;
+    cinemaPicker.replaceChildren(...regionalCases.filter(item => item.city === hall.city)
+      .map(item => new Option(item.name, item.caseId)));
+    cinemaPicker.value = hall.caseId;
   }
+  regionPicker.addEventListener('change', () => {
+    const first = cases.find(item => item.region === regionPicker.value);
+    if (first) changeHall(profileFor(first.caseId, hall.basis));
+  });
+  cityPicker.addEventListener('change', () => {
+    const first = cases.find(item => item.region === hall.region && item.city === cityPicker.value);
+    if (first) changeHall(profileFor(first.caseId, hall.basis));
+  });
+  cinemaPicker.addEventListener('change', () => {
+    const option = profileFor(cinemaPicker.value, hall.basis);
+    if (option) changeHall(option);
+  });
+  syncCinemaPickers();
   for (const button of basisButtons) {
     button.addEventListener('click', () => changeHall(profileFor(hall.caseId, button.dataset.basis)));
   }
@@ -254,7 +275,9 @@
   function changeHall(option) {
     if (hall === option) return;
     stopPreviewFlow();
+    const changingCinema = hall.caseId !== option.caseId;
     hall = option;
+    if (changingCinema) syncCinemaPickers();
     session = sessions.get(hall.id);
     changeView(session.viewing, false);
     for (const button of chipButtons.values()) button.remove();
@@ -311,17 +334,21 @@
   function renderSources() {
     get('hall-tag').textContent = hall.format;
     get('cinema-name').textContent = hall.name;
-    get('source-status').textContent = hall.basis === 'workbook' ? '工作簿重建 · 几何估算' : '票务座位图 · 几何估算';
+    get('source-status').textContent = hall.basis === 'ticket' ? '票务座位图 · 几何估算' :
+      hall.genericModel ? '公开规格 · 简化模型' : '工作簿重建 · 几何估算';
     get('source-layout').hidden = !halls.has(hall.caseId);
     for (const button of basisButtons) button.setAttribute('aria-pressed', hall.basis === button.dataset.basis);
     get('screen-source-note').textContent = hall.screenNote;
     get('seat-source-note').textContent = hall.seatNote;
-    get('screen-source').href = hall.screenSource;
+    const screenLink = get('screen-source');
+    screenLink.hidden = !hall.screenSource;
+    if (hall.screenSource) screenLink.href = hall.screenSource;
     const seatLink = get('seat-source');
     seatLink.hidden = !hall.seatSource;
     if (hall.seatSource) seatLink.href = hall.seatSource;
     else seatLink.removeAttribute('href');
-    get('model-parameters').textContent = `按《影厅几何数据》估算。首排距幕 ${hall.firstRow.toFixed(2)} m，幕下沿 ${hall.screen.bottom.toFixed(2)} m，排距 ${hall.spacing.toFixed(2)} m，座距 ${hall.pitch.toFixed(2)} m，眼高 ${hall.eyeHeight.toFixed(2)} m。逐排标高按基础视线超高 ${hall.clearance.toFixed(2)} m 加高靠背椅余量 ${hall.extraClearance.toFixed(2)} m 递推。弧深 ${hall.screen.curve.toFixed(2)} m 与字幕基线（画面下方 5%）为示意。`;
+    const intro = hall.genericModel ? '依据登记容量和银幕尺寸建立简化模型。' : '按《影厅几何数据》估算。';
+    get('model-parameters').textContent = `${intro} 首排距幕 ${hall.firstRow.toFixed(2)} m，幕下沿 ${hall.screen.bottom.toFixed(2)} m，排距 ${hall.spacing.toFixed(2)} m，座距 ${hall.pitch.toFixed(2)} m，眼高 ${hall.eyeHeight.toFixed(2)} m。逐排标高按基础视线超高 ${hall.clearance.toFixed(2)} m 加高靠背椅余量 ${hall.extraClearance.toFixed(2)} m 递推。弧深 ${hall.screen.curve.toFixed(2)} m 与字幕基线（画面下方 5%）为示意。`;
   }
 
   function recenter() {
@@ -448,10 +475,7 @@
     seatingEntry.setAttribute('aria-pressed', !showingRoute && view !== 'analysis');
     analysisEntry.setAttribute('aria-pressed', previewing && view === 'analysis');
     get('preview-title').textContent = view === 'analysis' ? '俯视与视线分析' : '座位视角预览';
-    for (const [id, button] of hallButtons) {
-      button.disabled = showingRoute;
-      button.setAttribute('aria-pressed', id === hall.caseId);
-    }
+    for (const picker of [regionPicker, cityPicker, cinemaPicker]) picker.disabled = showingRoute || picker.options.length === 1;
     for (const button of basisButtons) button.disabled = showingRoute;
     for (const [id, button] of seatButtons) {
       button.setAttribute('aria-pressed', session.selected.has(id));
