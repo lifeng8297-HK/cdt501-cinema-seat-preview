@@ -55,6 +55,7 @@
   const seatingEntry = get('seating-entry');
   const analysisEntry = get('analysis-entry');
   const previewSelection = get('preview-selection');
+  const pairedView = get('paired-view');
   const selectViewing = get('select-viewing');
   const booking = get('booking-dialog');
   const bookSeats = get('book-seats');
@@ -158,7 +159,10 @@
         button.style.gridColumn = seat.slot + 1;
         button.setAttribute('aria-label', `${seat.row} 排 ${seat.number} 座`);
         button.title = `${seat.row} 排 ${seat.number} 座 · 地面 +${floor.toFixed(2)} m · 眼高 +${(floor + hall.eyeHeight).toFixed(2)} m（相对首排地面）`;
-        button.addEventListener('click', () => toggleSeat(seat.id));
+        button.addEventListener('click', () => {
+          if (mode === 'preview' && view === 'analysis') inspectSeat(seat);
+          else toggleSeat(seat.id);
+        });
         seatButtons.set(seat.id, button);
         line.append(button);
       }
@@ -405,18 +409,28 @@
     render();
   }
 
-  function enterPreview() {
-    if (!session.selected.size) return;
+  function showAnalysis() {
     stopPreviewFlow();
-    if (!session.selected.has(session.viewing)) session.viewing = Array.from(session.selected).at(-1);
+    travel = undefined;
+    mode = 'preview';
+    view = 'analysis';
+    render();
+    get('preview-title').focus({ preventScroll: true });
+    preview.scrollIntoView({ block: 'nearest' });
+  }
+
+  function enterPreview(atSeat = false) {
+    if (atSeat ? !hall.seatMap.has(session.viewing) : !session.selected.size) return;
+    stopPreviewFlow();
+    if (!atSeat && !session.selected.has(session.viewing)) session.viewing = Array.from(session.selected).at(-1);
     mode = 'preview';
     view = '3d';
-    session.overview = Boolean(renderer) && !reduceMotion.matches;
+    session.overview = !atSeat && Boolean(renderer) && !reduceMotion.matches;
     session.side = false;
     previewIntro = session.overview;
     moveCamera(false);
     render();
-    if (renderer) canvas.focus({ preventScroll: true });
+    (renderer ? canvas : get('preview-title')).focus({ preventScroll: true });
     preview.scrollIntoView({ block: 'nearest' });
   }
 
@@ -446,6 +460,7 @@
     const seats = Array.from(session.selected, id => hall.seatMap.get(id));
     if (!seats.length) return;
     confirmedSeats = { hall, seats };
+    get('exit-cinema').textContent = hall.name;
     exitSeat.replaceChildren(...seats.map(seat => new Option(`${seat.row} 排 ${seat.number} 座`, seat.id)));
     if (session.selected.has(session.viewing)) exitSeat.value = session.viewing;
     mode = 'exit';
@@ -460,10 +475,11 @@
     const previewing = mode === 'preview';
     const showingRoute = mode === 'exit';
     const focusedPreview = previewing && view === '3d';
+    const analyzing = previewing && view === 'analysis';
     const seat = hall.seatMap.get(session.viewing);
     workspace.classList.toggle('map-only', !previewing);
     workspace.classList.toggle('focused-preview', focusedPreview);
-    workspace.classList.toggle('show-elevations', previewing && view === 'analysis');
+    workspace.classList.toggle('show-elevations', analyzing);
     workspace.classList.toggle('wide-map', hall.columns > 12);
     workspace.hidden = showingRoute;
     get('seat-selection').hidden = showingRoute;
@@ -473,12 +489,23 @@
     perspective.hidden = view !== '3d';
     get('analysis-view').hidden = view !== 'analysis';
     seatingEntry.setAttribute('aria-pressed', !showingRoute && view !== 'analysis');
-    analysisEntry.setAttribute('aria-pressed', previewing && view === 'analysis');
+    analysisEntry.setAttribute('aria-pressed', analyzing);
     get('preview-title').textContent = view === 'analysis' ? '俯视与视线分析' : '座位视角预览';
+    pairedView.textContent = analyzing ? '预览此座' : '分析此座';
+    pairedView.disabled = !seat;
+    get('map-analysis-hint').hidden = !analyzing;
     for (const picker of [regionPicker, cityPicker, cinemaPicker]) picker.disabled = showingRoute || picker.options.length === 1;
     for (const button of basisButtons) button.disabled = showingRoute;
     for (const [id, button] of seatButtons) {
-      button.setAttribute('aria-pressed', session.selected.has(id));
+      if (analyzing) {
+        button.removeAttribute('aria-pressed');
+        if (id === session.viewing) button.setAttribute('aria-current', 'true');
+        else button.removeAttribute('aria-current');
+      } else {
+        button.removeAttribute('aria-current');
+        button.setAttribute('aria-pressed', session.selected.has(id));
+      }
+      button.classList.toggle('selected', session.selected.has(id));
       button.classList.toggle('viewing', previewing && id === session.viewing);
     }
     const screenWidth = `${hall.screen.width.toFixed(2)} m`;
@@ -491,7 +518,7 @@
     get('seat-count').textContent = `${session.selected.size} / ${seatLimit}`;
     clear.disabled = !session.selected.size;
     bookSeats.disabled = !session.selected.size;
-    previewSelection.disabled = returningToMap || (!focusedPreview && !session.selected.size);
+    previewSelection.disabled = returningToMap || (!focusedPreview && !(analyzing ? seat : session.selected.size));
     previewSelection.textContent = focusedPreview ? '返回座位图' : '预览视角';
     selectViewing.hidden = !seat || !renderer || session.overview;
     selectViewing.textContent = session.selected.has(session.viewing) ? '取消此座' : '选此座';
@@ -609,16 +636,14 @@
   }
 
   seatingEntry.addEventListener('click', leavePreview);
-  analysisEntry.addEventListener('click', () => {
-    stopPreviewFlow();
-    travel = undefined;
-    mode = 'preview';
-    view = 'analysis';
-    render();
+  analysisEntry.addEventListener('click', showAnalysis);
+  pairedView.addEventListener('click', () => {
+    if (view === 'analysis') enterPreview(true);
+    else showAnalysis();
   });
   previewSelection.addEventListener('click', () => {
     if (mode === 'preview' && view === '3d') leavePreview();
-    else enterPreview();
+    else enterPreview(mode === 'preview' && view === 'analysis');
   });
   clear.addEventListener('click', () => {
     stopPreviewFlow();
@@ -645,6 +670,10 @@
     if (booking.returnValue === 'confirm') showExitGuide();
   });
   get('exit-back').addEventListener('click', showMap);
+  get('exit-analysis').addEventListener('click', () => {
+    changeView(exitSeat.value, false);
+    showAnalysis();
+  });
   exitSeat.addEventListener('change', drawExitRoute);
   new ResizeObserver(drawExitRoute).observe(exitMap);
   reset.addEventListener('click', recenter);

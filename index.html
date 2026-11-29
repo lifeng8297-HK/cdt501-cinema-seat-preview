@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#101411">
   <meta name="description" content="影院选座与三维座位视角的交互原型。">
   <title>映前 · 影院选座</title>
-  <link rel="stylesheet" href="styles.css?v=11">
-  <script defer src="hall-data.js?v=11"></script>
-  <script defer src="auditorium.js?v=11"></script>
+  <link rel="stylesheet" href="styles.css?v=12">
+  <script defer src="hall-data.js?v=12"></script>
+  <script defer src="auditorium.js?v=12"></script>
   <script defer src="analysis-view.js"></script>
   <script defer src="exit-guide.js"></script>
-  <script defer src="app.js?v=11"></script>
+  <script defer src="app.js?v=12"></script>
 </head>
 <body>
   <header class="topbar">
@@ -67,10 +67,11 @@
         <div class="map" id="map" aria-label="影厅座位图">
           <div class="screen-mark" aria-hidden="true"><span id="screen-mark-label">银幕</span></div>
           <div class="seat-scroll" id="seat-scroll">
-            <div id="seat-grid" class="seat-grid" aria-describedby="selection-status"></div>
+            <div id="seat-grid" class="seat-grid" aria-describedby="map-analysis-hint selection-status"></div>
           </div>
           <span id="scroll-hint" class="scroll-hint" hidden>横滑查看两侧座位</span>
         </div>
+        <p id="map-analysis-hint" class="map-analysis-hint" hidden>点任意座位查看分析。需要选座时，返回座位图。</p>
         <div class="legend" aria-label="座位图例">
           <span><i class="key available" aria-hidden="true"></i>可预览</span>
           <span><i class="key selected" aria-hidden="true"></i>已选</span>
@@ -80,8 +81,11 @@
 
       <section class="panel preview-panel" id="preview-panel" aria-labelledby="preview-title">
         <div class="panel-heading">
-          <h2 id="preview-title">影厅预览</h2>
-          <span class="panel-meta" id="preview-meta"></span>
+          <h2 id="preview-title" tabindex="-1">影厅预览</h2>
+          <div class="preview-heading-actions">
+            <span class="panel-meta" id="preview-meta"></span>
+            <button type="button" class="quiet-button" id="paired-view">分析此座</button>
+          </div>
         </div>
         <div id="perspective-view" class="perspective-view">
           <div class="viewport" id="viewport">
@@ -166,6 +170,7 @@
         <div><p class="exit-confirmed" role="status">已完成模拟选座确认</p><h2 id="exit-title" tabindex="-1">疏散路线示意</h2></div>
         <button type="button" class="quiet-button" id="exit-back">返回座位图</button>
       </div>
+      <p id="exit-cinema" class="exit-cinema"></p>
       <p class="exit-notice">课程模拟。图中通道和出口为假设。实际疏散请遵循现场安全出口标识和工作人员指引。</p>
       <div class="exit-layout">
         <figure class="exit-map">
@@ -177,6 +182,7 @@
           <select id="exit-seat"></select>
           <p id="exit-summary" class="exit-summary" aria-live="polite"></p>
           <ol class="exit-steps" id="exit-steps"></ol>
+          <button type="button" class="quiet-button" id="exit-analysis">分析此座</button>
         </div>
       </div>
     </section>
