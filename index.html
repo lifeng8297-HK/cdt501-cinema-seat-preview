@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#101411">
   <meta name="description" content="影院选座与三维座位视角的交互原型。">
   <title>映前 · 影院选座</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=10">
   <script defer src="hall-data.js"></script>
-  <script defer src="auditorium.js"></script>
+  <script defer src="auditorium.js?v=10"></script>
   <script defer src="analysis-view.js"></script>
   <script defer src="exit-guide.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="app.js?v=10"></script>
 </head>
 <body>
   <header class="topbar">
@@ -102,6 +102,7 @@
                 <button type="button" class="quiet-button" id="row-back" aria-keyshortcuts="ArrowDown"><span aria-hidden="true">↓</span> 后一排</button>
               </div>
               <button type="button" class="quiet-button" id="select-viewing">选此座</button>
+              <button type="button" class="quiet-button" id="level-view">平视</button>
               <button type="button" class="quiet-button" id="reset-view">回正视角</button>
             </div>
           </div>
@@ -129,6 +130,18 @@
             </div>
           </section>
           <dl id="analysis-metrics" class="analysis-metrics" aria-live="polite"></dl>
+          <div class="rise-controls">
+            <label for="rise-margin">起坡余量 C′</label>
+            <select id="rise-margin" aria-describedby="rise-range">
+              <option value="0">0 cm</option>
+              <option value="0.03">3 cm</option>
+              <option value="0.06">6 cm（工作簿默认）</option>
+              <option value="0.09">9 cm</option>
+              <option value="0.12">12 cm</option>
+            </select>
+            <span id="rise-range" aria-live="polite"></span>
+          </div>
+          <div class="height-key" id="height-key"><span>座位图地面标高</span><span>首排 0 m</span><i aria-hidden="true"></i><span id="last-row-height"></span></div>
           <p class="chart-note" id="chart-note">角度按重建几何估算。仰角为负值时，目标低于座位眼高。</p>
         </div>
       </section>

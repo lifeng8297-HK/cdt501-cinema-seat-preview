@@ -476,5 +476,9 @@ const Auditorium = (() => {
     return { draw, pickSeat };
   }
 
-  return { halls, sightline, strength, create };
+  function withExtraClearance(hall, extraClearance) {
+    return configure({ ...hall, extraClearance });
+  }
+
+  return { halls, sightline, strength, withExtraClearance, create };
 })();

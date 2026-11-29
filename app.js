@@ -44,6 +44,8 @@
   const chips = get('seat-chips');
   const status = get('selection-status');
   const reset = get('reset-view');
+  const levelView = get('level-view');
+  const riseMargin = get('rise-margin');
   const rowNavigation = get('row-navigation');
   const rowForward = get('row-forward');
   const rowBack = get('row-back');
@@ -86,10 +88,10 @@
       return { x: 0, y, z, yaw: 0, pitch: (upper + lower) / 2, lens: Math.min(1.56, upper - lower + 0.14), zoom: session.zoom, overhead: 1 };
     }
     const seat = hall.seatMap.get(session.viewing ?? hall.demo[0]);
-    const { angle, topElevation, bottomElevation } = Auditorium.sightline(hall, seat);
+    const { angle, eye, topElevation, bottomElevation } = Auditorium.sightline(hall, seat);
     const radians = Math.PI / 180;
     return {
-      x: seat.x, y: seat.floor + hall.eyeHeight, z: seat.z,
+      x: seat.x, y: eye, z: seat.z,
       yaw: angle * radians, pitch: (topElevation + bottomElevation) * radians / 2,
       lens: Math.max(Math.PI / 3, Math.min(1.42, (topElevation - bottomElevation) * radians + 0.16)), zoom: 1, overhead: 0
     };
@@ -122,6 +124,10 @@
     for (const row of hall.rows) {
       const line = document.createElement('div');
       line.className = 'seat-row';
+      const floor = row[0].floor;
+      const ratio = floor / (hall.treads.at(-1).height || 1);
+      const color = [39, 82, 90].map((value, i) => Math.round(value + ([157, 87, 49][i] - value) * ratio));
+      line.style.setProperty('--height-color', `rgb(${color.join(' ')})`);
       line.append(rowLabel(row[0].row, 1));
       for (const seat of row) {
         const button = document.createElement('button');
@@ -130,6 +136,7 @@
         button.textContent = seat.number;
         button.style.gridColumn = seat.slot + 1;
         button.setAttribute('aria-label', `${seat.row} 排 ${seat.number} 座`);
+        button.title = `${seat.row} 排 ${seat.number} 座 · 地面 +${floor.toFixed(2)} m · 眼高 +${(floor + hall.eyeHeight).toFixed(2)} m（相对首排地面）`;
         button.addEventListener('click', () => toggleSeat(seat.id));
         seatButtons.set(seat.id, button);
         line.append(button);
@@ -168,10 +175,13 @@
   }
   const distanceValue = metric('view-metrics', '距银幕中心（水平）');
   const angleValue = metric('view-metrics', '水平偏角');
+  const viewEyeValue = metric('view-metrics', '眼高（相对首排地面）');
   const sideValue = metric('analysis-metrics', '水平偏角', true);
   const spanValue = metric('analysis-metrics', '银幕水平张角', true);
   const centerValue = metric('analysis-metrics', '银幕中心仰角', true);
   const subtitleValue = metric('analysis-metrics', '字幕仰角', true);
+  const floorValue = metric('analysis-metrics', '地面标高', true);
+  const eyeValue = metric('analysis-metrics', '坐姿眼高（相对首排）', true);
 
   function angleText(value) {
     const display = Math.abs(value) < 0.05 ? 0 : value;
@@ -426,6 +436,7 @@
     const seat = hall.seatMap.get(session.viewing);
     workspace.classList.toggle('map-only', !previewing);
     workspace.classList.toggle('focused-preview', focusedPreview);
+    workspace.classList.toggle('show-elevations', previewing && view === 'analysis');
     workspace.classList.toggle('wide-map', hall.columns > 12);
     workspace.hidden = showingRoute;
     get('seat-selection').hidden = showingRoute;
@@ -480,12 +491,21 @@
     if (!seat || !renderer) worldSeat.hidden = true;
     get('analysis-seat').textContent = seat ? `${seat.row} 排 ${seat.number} 座` : '尚未选座';
     get('profile-rise').textContent = seat ? `${seat.row} 排地面 +${seat.floor.toFixed(2)} m` : '标高相对首排';
+    const rises = hall.treads.map(tread => tread.height);
+    const lastRise = rises.at(-1).toFixed(2);
+    const highestStep = Math.max(...rises.slice(1).map((rise, i) => rise - rises[i]));
+    riseMargin.value = String(hall.extraClearance);
+    get('rise-range').textContent = `末排高 +${lastRise} m · 最大排间高差 ${highestStep.toFixed(3)} m（估算）`;
+    get('last-row-height').textContent = `末排 +${lastRise} m`;
     get('view-metrics').hidden = !seat;
     get('analysis-metrics').hidden = !seat;
     if (seat) {
-      const { distance, angle, span, centerElevation, subtitleElevation } = Auditorium.sightline(hall, seat);
+      const { eye, distance, angle, span, centerElevation, subtitleElevation } = Auditorium.sightline(hall, seat);
       distanceValue.textContent = `${distance.toFixed(1)} m`;
       angleValue.textContent = angleText(Math.abs(angle));
+      viewEyeValue.textContent = `+${eye.toFixed(2)} m`;
+      floorValue.textContent = `+${seat.floor.toFixed(2)} m`;
+      eyeValue.textContent = `+${eye.toFixed(2)} m`;
       reportAngle(sideValue, Math.abs(angle), Math.abs(angle) < 0.05 ? '' : angle > 0 ? '向右' : '向左');
       reportAngle(spanValue, span);
       reportAngle(centerValue, centerElevation);
@@ -498,6 +518,7 @@
   function scheduleDraw() {
     const centered = yawAim === basePose.yaw && pitchAim === basePose.pitch;
     reset.disabled = !session.viewing || session.overview || !renderer || centered;
+    levelView.disabled = !session.viewing || session.overview || !renderer || pitchAim === 0;
     if (mode === 'preview' && !frame) frame = requestAnimationFrame(draw);
   }
 
@@ -603,6 +624,12 @@
   exitSeat.addEventListener('change', drawExitRoute);
   new ResizeObserver(drawExitRoute).observe(exitMap);
   reset.addEventListener('click', recenter);
+  levelView.addEventListener('click', () => turn(basePose.yaw, 0));
+  riseMargin.addEventListener('change', () => {
+    const option = Auditorium.withExtraClearance(hall, Number(riseMargin.value));
+    halls.set(option.id, option);
+    changeHall(option);
+  });
   for (const [button, offset] of [[rowForward, -1], [rowBack, 1]]) {
     button.addEventListener('click', () => moveRow(offset));
   }
