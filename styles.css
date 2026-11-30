@@ -40,6 +40,8 @@ main { --nav-offset: 68px; padding: 32px 0 34px; }
 h1 { margin: 10px 0 0; font-size: clamp(36px, 5vw, 56px); line-height: 1.15; letter-spacing: -.055em; font-weight: 750; }
 .controls { min-width: 0; }
 .view-navigation {
+  --active-border: #556c48;
+  --active-background: #34482f;
   position: sticky;
   z-index: 5;
   top: 7px;
@@ -65,7 +67,7 @@ h1 { margin: 10px 0 0; font-size: clamp(36px, 5vw, 56px); line-height: 1.15; let
   font-weight: 600;
 }
 .view-navigation button:hover { background: #29382a; color: var(--ink); }
-.view-navigation button[aria-current="page"] { border-color: #556c48; background: #34482f; color: var(--accent); }
+.view-navigation button[aria-current="page"] { border-color: var(--active-border); background: var(--active-background); color: var(--accent); }
 #map-panel, #preview-panel, #exit-guide { scroll-margin-top: var(--nav-offset); }
 .mode-switch { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: 10px; background: #171d17; }
 .mode-switch button { border: 0; border-radius: 6px; background: transparent; color: var(--muted); padding: 8px 13px; font-size: 14px; white-space: nowrap; }
@@ -305,4 +307,24 @@ button.seat-chip:hover { border-color: var(--accent); }
   .cinema-picker { grid-template-columns: minmax(0, 1fr) minmax(0, .75fr) minmax(0, 1.4fr); gap: 5px; }
   .cinema-picker label:last-child { grid-column: auto; }
   .cinema-picker select { padding-inline: 4px; font-size: 11px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .view-navigation::before {
+    content: "";
+    position: absolute;
+    inset: 4px auto 4px 4px;
+    width: calc((100% - 16px) / 3);
+    box-sizing: border-box;
+    border: 1px solid var(--active-border);
+    border-radius: 8px;
+    background: var(--active-background);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(calc(var(--active-view, 0) * (100% + 4px)));
+    transition: transform 300ms cubic-bezier(.2,.72,.25,1), opacity 160ms ease-out;
+  }
+  .view-navigation[data-active-view]::before { opacity: 1; }
+  .view-navigation button { position: relative; }
+  .view-navigation[data-active-view] button[aria-current="page"] { border-color: transparent; background: transparent; }
 }

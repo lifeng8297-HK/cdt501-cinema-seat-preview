@@ -29,6 +29,7 @@
   let previewTimer;
   let returningToMap = false;
   let selectionNotice = false;
+  let panelEntrance;
 
   const get = id => document.getElementById(id);
   const grid = get('seat-grid');
@@ -64,6 +65,8 @@
   const seatingEntry = get('seating-entry');
   const previewEntry = get('preview-entry');
   const analysisEntry = get('analysis-entry');
+  const viewNavigation = get('view-navigation');
+  const viewEntries = [seatingEntry, previewEntry, analysisEntry];
   const analysisSeatPicker = get('analysis-seat-picker');
   const previewSelection = get('preview-selection');
   const pairedView = get('paired-view');
@@ -272,6 +275,15 @@
     }
     announce();
     render();
+    if (mode === 'map' && !reduceMotion.matches) {
+      const button = seatButtons.get(id);
+      button.getAnimations().forEach(animation => animation.cancel());
+      button.animate([
+        { transform: 'scale(.91)' },
+        { transform: 'scale(1.065)', offset: 0.58 },
+        { transform: 'none' }
+      ], { duration: 210, easing: 'cubic-bezier(.22,.7,.28,1)' });
+    }
   }
 
   function changeView(id, animate = true) {
@@ -474,19 +486,40 @@
     history.pushState(null, '', url);
   }
 
-  function reveal(panel, target) {
+  function reveal(panel, target, entering = false) {
     target.focus({ preventScroll: true });
     panel.scrollIntoView({ block: 'start' });
+    if (!entering) return;
+    panelEntrance?.cancel();
+    if (!reduceMotion.matches) {
+      panelEntrance = panel.animate([
+        { opacity: 0.62, transform: 'translateY(8px)' },
+        { opacity: 1, transform: 'none' }
+      ], { duration: 250, easing: 'cubic-bezier(.2,.72,.25,1)' });
+    }
+  }
+
+  function updateSeatLabel(element, label, visible) {
+    if (element.textContent === label) return;
+    const hadLabel = Boolean(element.textContent);
+    element.textContent = label;
+    if (!visible || !hadLabel || reduceMotion.matches) return;
+    element.getAnimations().forEach(animation => animation.cancel());
+    element.animate([
+      { opacity: 0.5, transform: 'translateY(4px)' },
+      { opacity: 1, transform: 'none' }
+    ], { duration: 175, easing: 'cubic-bezier(.22,.7,.28,1)' });
   }
 
   function showMap(record = true) {
+    const entering = mode !== 'map';
     stopPreviewFlow();
     mode = 'map';
     view = '3d';
     travel = undefined;
     if (record) rememberPage('#seats');
     render();
-    reveal(mapPanel, mapTitle);
+    reveal(mapPanel, mapTitle, entering);
   }
 
   function leavePreview() {
@@ -503,16 +536,18 @@
   }
 
   function showAnalysis(record = true) {
+    const entering = mode !== 'preview' || view !== 'analysis';
     stopPreviewFlow();
     travel = undefined;
     mode = 'preview';
     view = 'analysis';
     if (record) rememberPage('#analysis');
     render();
-    reveal(preview, previewTitle);
+    reveal(preview, previewTitle, entering);
   }
 
   function enterPreview(atSeat = false, record = true, overview = '') {
+    const entering = mode !== 'preview' || view !== '3d';
     stopPreviewFlow();
     session.viewing ??= Array.from(session.selected).at(-1);
     mode = 'preview';
@@ -523,7 +558,7 @@
     if (record) rememberPage('#preview');
     moveCamera(false);
     render();
-    reveal(preview, renderer ? canvas : previewTitle);
+    reveal(preview, renderer ? canvas : previewTitle, entering);
   }
 
   function drawExitRoute() {
@@ -549,6 +584,7 @@
 
   function showExitGuide(record = true) {
     if (!session.confirmation) return;
+    const entering = mode !== 'exit';
     stopPreviewFlow();
     travel = undefined;
     const { seats, origin } = session.confirmation;
@@ -558,7 +594,7 @@
     if (record) rememberPage('#exit');
     render();
     drawExitRoute();
-    reveal(exitPanel, get('exit-title'));
+    reveal(exitPanel, get('exit-title'), entering);
   }
 
   function render() {
@@ -578,10 +614,13 @@
     preview.hidden = !previewing;
     perspective.hidden = view !== '3d';
     get('analysis-view').hidden = view !== 'analysis';
-    for (const [entry, active] of [[seatingEntry, mode === 'map'], [previewEntry, focusedPreview], [analysisEntry, analyzing]]) {
-      if (active) entry.setAttribute('aria-current', 'page');
+    const currentView = mode === 'map' ? 0 : focusedPreview ? 1 : analyzing ? 2 : -1;
+    for (const [index, entry] of viewEntries.entries()) {
+      if (index === currentView) entry.setAttribute('aria-current', 'page');
       else entry.removeAttribute('aria-current');
     }
+    viewNavigation.toggleAttribute('data-active-view', currentView !== -1);
+    if (currentView !== -1) viewNavigation.style.setProperty('--active-view', currentView);
     previewTitle.textContent = t(view === 'analysis' ? 'analysisTitle' : 'previewTitle');
     analysisSeatPicker.hidden = !analyzing;
     pairedView.textContent = t(analyzing ? 'previewSeat' : 'analyzeSeat');
@@ -629,9 +668,11 @@
     get('view-empty').hidden = Boolean(seat) || session.overview || !renderer;
     get('view-drag').hidden = !renderer || (!seat && !session.overview);
     get('view-drag').textContent = t(session.overview ? 'overviewTip' : 'seatTip');
-    get('view-seat').hidden = !renderer || (!seat && !session.overview);
-    get('view-seat').textContent = session.overview ? t(session.side ? 'sideView' : 'overview') :
+    const seatBadge = get('view-seat');
+    seatBadge.hidden = !renderer || (!seat && !session.overview);
+    const badgeLabel = session.overview ? t(session.side ? 'sideView' : 'overview') :
       seat ? t('viewBadge', seat.row, seat.number) : '';
+    updateSeatLabel(seatBadge, badgeLabel, focusedPreview && !seatBadge.hidden);
     sideCamera.hidden = !session.overview || !renderer;
     sideCamera.textContent = t(session.side ? 'backToOverview' : 'showSideView');
     cameraToggle.hidden = !renderer;
@@ -639,7 +680,7 @@
     cameraToggle.textContent = session.overview ? t(seat ? 'enterSeat' : 'enterAfterSelection', seat?.id) : t('overview');
     worldSeat.textContent = seat?.id ?? '';
     if (!seat || !renderer) worldSeat.hidden = true;
-    get('analysis-seat').textContent = seat ? seatLabel(seat) : t('noSeat');
+    updateSeatLabel(get('analysis-seat'), seat ? seatLabel(seat) : t('noSeat'), analyzing);
     get('profile-rise').textContent = seat ? t('rowElevation', seat.row, seat.floor.toFixed(2)) : t('elevationReference');
     const rises = hall.treads.map(tread => tread.height);
     const lastRise = rises.at(-1).toFixed(2);
@@ -862,7 +903,10 @@
     render();
   });
   reduceMotion.addEventListener('change', () => {
-    if (reduceMotion.matches && travel) changeView(session.viewing, false);
+    if (reduceMotion.matches) {
+      panelEntrance?.cancel();
+      if (travel) changeView(session.viewing, false);
+    }
     scheduleDraw();
   });
 
