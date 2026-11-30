@@ -13,6 +13,7 @@
   let session = sessions.get(hall.id);
   let mode = ['#overview', '#tiers', '#preview', '#analysis'].includes(location.hash) ? 'preview' : 'map';
   let view = location.hash === '#analysis' ? 'analysis' : '3d';
+  let naturalView = true;
   let basePose = cameraPose();
   let pose = { ...basePose };
   let travel;
@@ -23,6 +24,8 @@
   let lighting = 0;
   let drag;
   let renderer;
+  let screenImage;
+  let imageRequest = 0;
   let frame;
   let lastDraw;
   let previewIntro = false;
@@ -110,21 +113,21 @@
         const z = hall.screen.z + hall.firstRow * 0.39;
         const depth = (hall.rows[0][0].z + rear.z) / 2 - z;
         return { x, y, z, yaw: Math.atan2(-x, -depth),
-          pitch: Math.atan2(rear.floor / 2 + 0.6 - y, Math.hypot(x, depth)), lens: 1.21, zoom: session.zoom, overhead: 1 };
+          pitch: Math.atan2(rear.floor / 2 + 0.6 - y, Math.hypot(x, depth)), lens: 1.21, zoom: session.zoom, overhead: 1, natural: 0 };
       }
       const y = Math.min(hall.ceiling - 0.55, rear.floor + Math.max(6, hall.screen.height * 0.53));
       const z = hall.length - 0.70;
       const upper = Math.atan2(hall.screen.bottom + hall.screen.height * 0.76 - y, z - hall.screen.z);
       const lower = Math.atan2(rear.floor + 0.45 - y, z - rear.z);
       return { x: 0, y, z, yaw: 0, pitch: (upper + lower) / 2,
-        lens: Math.max(1.05, Math.min(1.64, upper - lower + 0.23)), zoom: session.zoom, overhead: 1 };
+        lens: Math.max(1.05, Math.min(1.64, upper - lower + 0.23)), zoom: session.zoom, overhead: 1, natural: 0 };
     }
     const seat = hall.seatMap.get(session.viewing ?? hall.demo[0]);
     const { angle, eye, centerElevation } = Auditorium.sightline(hall, seat);
     const radians = Math.PI / 180;
     return {
       x: seat.x, y: eye, z: seat.z,
-      yaw: angle * radians, pitch: centerElevation * radians - 0.13, lens: 1.36, zoom: 1, overhead: 0
+      yaw: angle * radians, pitch: centerElevation * radians - 0.13, lens: 1.36, zoom: 1, overhead: 0, natural: Number(naturalView)
     };
   }
 
@@ -353,7 +356,7 @@
 
   function interpolateCamera(source, target, progress, controls, lift = 0) {
     const result = {};
-    for (const key of ['x', 'y', 'z', 'lens', 'overhead', 'pitch', 'zoom']) {
+    for (const key of ['x', 'y', 'z', 'lens', 'overhead', 'pitch', 'zoom', 'natural']) {
       result[key] = source[key] + (target[key] - source[key]) * progress;
     }
     const yawDelta = Math.atan2(Math.sin(target.yaw - source.yaw), Math.cos(target.yaw - source.yaw));
@@ -715,6 +718,8 @@
     seatRight.disabled = !neighborSeat(seat, 1);
     lightingMode.hidden = !renderer;
     updateLightingButton();
+    get('natural-view').setAttribute('aria-pressed', String(naturalView));
+    get('wide-view').setAttribute('aria-pressed', String(!naturalView));
     updateFullscreen();
     get('view-empty').hidden = Boolean(seat) || session.overview || !renderer;
     get('view-drag').hidden = !renderer || (!seat && !session.overview);
@@ -911,6 +916,55 @@
   });
   new ResizeObserver(drawExitRoute).observe(exitMap);
   reset.addEventListener('click', recenter);
+  async function loadScreenImage(source, custom = false) {
+    const request = ++imageRequest;
+    try {
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      if (request !== imageRequest) return;
+      screenImage = image;
+      renderer?.setFilmImage(image);
+      get('reset-film').disabled = !custom;
+      const label = custom ? 'filmImageLoaded' : 'filmImageHint';
+      get('film-status').dataset.i18n = label;
+      get('film-status').textContent = t(label);
+      scheduleDraw();
+    } catch {
+      if (request !== imageRequest) return;
+      get('film-status').dataset.i18n = 'filmImageError';
+      get('film-status').textContent = t('filmImageError');
+    }
+  }
+  get('change-film').addEventListener('click', () => get('film-file').click());
+  get('reset-film').addEventListener('click', () => loadScreenImage('assets/screen-mountain.jpg'));
+  get('film-file').addEventListener('change', async event => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 20 * 1024 * 1024) {
+      get('film-status').dataset.i18n = 'filmImageError';
+      get('film-status').textContent = t('filmImageError');
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    try { await loadScreenImage(url, true); } finally { URL.revokeObjectURL(url); }
+  });
+  for (const [id, natural] of [['natural-view', true], ['wide-view', false]]) {
+    get(id).addEventListener('click', () => {
+      if (naturalView === natural) return;
+      stopPreviewFlow();
+      naturalView = natural;
+      // Changing the lens preserves the current position and look direction.
+      basePose = { ...basePose, natural: session.overview ? 0 : Number(naturalView) };
+      travel = reduceMotion.matches ? undefined : {
+        source: { ...pose }, target: { ...pose, natural: basePose.natural },
+        start: performance.now(), duration: 480, controls: null, lift: 0
+      };
+      if (reduceMotion.matches) pose.natural = basePose.natural;
+      render();
+    });
+  }
   levelView.addEventListener('click', () => turn(basePose.yaw, 0));
   riseMargin.addEventListener('change', () => {
     const option = Auditorium.withExtraClearance(hall, Number(riseMargin.value));
@@ -1035,6 +1089,7 @@
   function initializeView() {
     try {
       renderer = Auditorium.create(canvas);
+      if (screenImage) renderer.setFilmImage(screenImage);
       error.hidden = true;
     } catch (reason) {
       error.hidden = false;
@@ -1092,6 +1147,7 @@
   buildSeatMap();
   announce();
   initializeView();
+  loadScreenImage('assets/screen-mountain.jpg');
   if (location.hash === '#analysis') reveal(analysisPanel, analysisTitle);
   else if (['#preview', '#overview', '#tiers'].includes(location.hash)) reveal(preview, previewTitle);
 })();

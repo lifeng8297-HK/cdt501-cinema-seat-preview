@@ -255,7 +255,7 @@ const Auditorium = (() => {
     return { vertices: new Float32Array(vertices), rowEnds };
   }
 
-  function makeFilmFrame(screen) {
+  function makeFilmFrame(screen, image) {
     const { t, isEnglish } = CinemaLanguage;
     const canvas = document.createElement('canvas');
     canvas.width = 1024;
@@ -319,13 +319,17 @@ const Auditorium = (() => {
     const imageHeight = surface.height * screen.image.height / screen.height;
     const left = (surface.width - imageWidth) / 2;
     const top = (surface.height - imageHeight) / 2;
-    const scale = Math.max(imageWidth / canvas.width, imageHeight / canvas.height);
+    const picture = image ?? canvas;
+    const sourceWidth = picture.naturalWidth || picture.width;
+    const sourceHeight = picture.naturalHeight || picture.height;
+    const scale = image ? Math.min(imageWidth / sourceWidth, imageHeight / sourceHeight) : Math.max(imageWidth / sourceWidth, imageHeight / sourceHeight);
     projection.save();
     projection.beginPath();
     projection.rect(left, top, imageWidth, imageHeight);
     projection.clip();
-    projection.drawImage(canvas, (surface.width - canvas.width * scale) / 2,
-      (surface.height - canvas.height * scale) / 2, canvas.width * scale, canvas.height * scale);
+    projection.drawImage(picture, (surface.width - sourceWidth * scale) / 2,
+      (surface.height - sourceHeight * scale) / 2, sourceWidth * scale, sourceHeight * scale);
+    if (!image) {
     projection.fillStyle = '#e9f0d6';
     projection.font = '600 54px system-ui, Microsoft YaHei, sans-serif';
     projection.fillText(t('filmName'), left + imageWidth * 0.085, top + imageHeight * 0.43, imageWidth * 0.8);
@@ -334,6 +338,7 @@ const Auditorium = (() => {
       projection.font = '500 17px system-ui, sans-serif';
       projection.letterSpacing = '5px';
       projection.fillText('ECHOES OF ORBIT', left + imageWidth * 0.09, top + imageHeight * 0.43 + 37);
+    }
     }
     projection.restore();
     projection.font = '500 23px system-ui, Microsoft YaHei, sans-serif';
@@ -472,11 +477,14 @@ const Auditorium = (() => {
     let rowEnds;
     let renderedHall;
     let renderedEnglish;
+    let filmImage;
+    let filmRevision = 0;
+    let renderedRevision = -1;
     let camera;
     const roomAssets = new Map();
     function setHall(hall) {
       const english = CinemaLanguage.isEnglish();
-      if (renderedHall === hall && renderedEnglish === english) return;
+      if (renderedHall === hall && renderedEnglish === english && renderedRevision === filmRevision) return;
       const assets = roomAssets.get(hall) ?? { mesh: buildRoom(hall), frames: new Map() };
       roomAssets.delete(hall);
       roomAssets.set(hall, assets);
@@ -488,10 +496,11 @@ const Auditorium = (() => {
         gl.uniform1f(uniforms.screenHeight, hall.screen.bottom + hall.screen.height / 2);
         rowEnds = mesh.rowEnds;
       }
-      if (!frames.has(english)) frames.set(english, makeFilmFrame(hall.screen));
+      if (!frames.has(english)) frames.set(english, makeFilmFrame(hall.screen, filmImage));
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, frames.get(english));
       renderedHall = hall;
       renderedEnglish = english;
+      renderedRevision = filmRevision;
     }
 
     function draw(hall, pose, moving, seat, screening = 0) {
@@ -513,7 +522,12 @@ const Auditorium = (() => {
       const { x, y, z, yaw, pitch, lens, zoom, overhead } = pose;
       const sin = Math.sin(yaw), cos = Math.cos(yaw);
       const aspect = clientWidth / clientHeight;
-      const magnification = zoom * Math.min(1 / Math.tan(lens / 2), (1.12 - overhead * 0.14) * aspect);
+      const wideMagnification = Math.min(1 / Math.tan(lens / 2), (1.12 - overhead * 0.14) * aspect);
+      // A comfortable framing preset, not a physiological model of human vision.
+      // Bound both axes: a portrait display crops horizontally rather than widening vertically.
+      const naturalMagnification = Math.max(1 / Math.tan(Math.PI / 6), aspect / Math.tan(35 * Math.PI / 180));
+      const natural = Math.max(0, Math.min(1, pose.natural ?? 0));
+      const magnification = zoom * (wideMagnification + (naturalMagnification - wideMagnification) * natural);
       const pitchSin = Math.sin(pitch), pitchCos = Math.cos(pitch);
       const forward = [sin * pitchCos, pitchSin, -cos * pitchCos];
       const right = [cos, 0, sin];
@@ -591,7 +605,12 @@ const Auditorium = (() => {
       return hit;
     }
 
-    return { draw, pickSeat };
+    function setFilmImage(image) {
+      filmImage = image;
+      filmRevision++;
+      for (const assets of roomAssets.values()) assets.frames.clear();
+    }
+    return { draw, pickSeat, setFilmImage };
   }
 
   function withExtraClearance(hall, extraClearance) {

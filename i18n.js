@@ -15,6 +15,15 @@ const CinemaLanguage = (() => {
     cinema: ['影院', 'Cinema'],
     cinemaViews: ['影院页面', 'Cinema views'],
     viewControls: ['视角控制', 'View controls'],
+    lensOptions: ['镜头取景', 'Lens framing'],
+    changeFilm: ['更换幕面图片', 'Change screen image'],
+    resetFilm: ['恢复默认', 'Restore default'],
+    filmImageHint: ['图片仅用于本次预览', 'Your image is used only for this preview'],
+    filmImageLoaded: ['幕面图片已更换', 'Screen image updated'],
+    filmImageError: ['图片读取失败，请选择 JPG、PNG 或 WebP（20 MB 以内）。', 'Could not load the image. Choose JPG, PNG or WebP under 20 MB.'],
+    naturalView: ['自然视角', 'Natural view'],
+    wideView: ['广角视角', 'Wide view'],
+    lensHint: ['自然视角减少边缘拉伸。近排或巨幕可能超出画面，可拖动环视。', 'Natural view reduces edge stretching. A large screen or front-row view may extend beyond the frame. Drag to look around.'],
     dockMore: ['更多', 'More'],
     dockLess: ['收起', 'Less'],
     navSeatMap: ['选座', 'Seat map'],
@@ -177,7 +186,7 @@ const CinemaLanguage = (() => {
     exitFront: ['沿侧通道往银幕方向，到达示意出口 {0}。', 'Follow the side aisle toward the screen to simulated exit {0}.'],
     exitRear: ['沿侧通道往后排方向，到达示意出口 {0}。', 'Follow the side aisle toward the back row to simulated exit {0}.'],
     filmName: ['星际回声', 'Echoes of Orbit'],
-    filmCue: ['信号来自轨道的另一侧。', 'The signal came from the far side of the orbit.']
+    filmCue: ['暮色之中，旅程才刚刚开始。', 'As dusk falls, the journey is only beginning.']
   };
 
   const places = {
