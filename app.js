@@ -30,6 +30,10 @@
   let returningToMap = false;
   let selectionNotice = false;
   let panelEntrance;
+  let navigationUntil = 0;
+  let sceneVisible = false;
+  let sceneEntered = false;
+  let inspectFromAnalysis = false;
 
   const get = id => document.getElementById(id);
   const grid = get('seat-grid');
@@ -39,6 +43,8 @@
   const mapTitle = get('map-title');
   const preview = get('preview-panel');
   const previewTitle = get('preview-title');
+  const analysisPanel = get('analysis-panel');
+  const analysisTitle = get('analysis-title');
   const perspective = get('perspective-view');
   const canvas = get('auditorium');
   const viewport = get('viewport');
@@ -176,9 +182,10 @@
         button.textContent = seat.number;
         button.style.gridColumn = seat.slot + 1;
         button.addEventListener('click', () => {
-          if (mode === 'preview' && view === 'analysis') {
+          if (inspectFromAnalysis) {
+            inspectFromAnalysis = false;
             inspectSeat(seat);
-            if (preview.getBoundingClientRect().top < mapPanel.getBoundingClientRect().top) reveal(preview, previewTitle);
+            showAnalysis();
           } else toggleSeat(seat.id);
         });
         seatButtons.set(seat.id, button);
@@ -304,7 +311,7 @@
     pitchAim = next.pitch;
     zoomAim = next.zoom;
     travel = undefined;
-    if (!animate || reduceMotion.matches || mode !== 'preview' || view !== '3d' || !renderer) {
+    if (!animate || reduceMotion.matches || !sceneVisible || !renderer) {
       pose = { ...next };
       return;
     }
@@ -487,8 +494,9 @@
   }
 
   function reveal(panel, target, entering = false) {
+    navigationUntil = performance.now() + (reduceMotion.matches ? 80 : 1100);
     target.focus({ preventScroll: true });
-    panel.scrollIntoView({ block: 'start' });
+    panel.scrollIntoView({ block: 'start', behavior: reduceMotion.matches ? 'instant' : 'smooth' });
     if (!entering) return;
     panelEntrance?.cancel();
     if (!reduceMotion.matches) {
@@ -512,6 +520,7 @@
   }
 
   function showMap(record = true) {
+    inspectFromAnalysis = false;
     const entering = mode !== 'map';
     stopPreviewFlow();
     mode = 'map';
@@ -543,10 +552,11 @@
     view = 'analysis';
     if (record) rememberPage('#analysis');
     render();
-    reveal(preview, previewTitle, entering);
+    reveal(analysisPanel, analysisTitle, entering);
   }
 
   function enterPreview(atSeat = false, record = true, overview = '') {
+    inspectFromAnalysis = false;
     const entering = mode !== 'preview' || view !== '3d';
     stopPreviewFlow();
     session.viewing ??= Array.from(session.selected).at(-1);
@@ -562,7 +572,7 @@
   }
 
   function drawExitRoute() {
-    if (mode !== 'exit' || !session.confirmation) return;
+    if (!session.confirmation) return;
     const { hall: model, seats } = session.confirmation;
     const seat = model.seatMap.get(exitSeat.value);
     const route = ExitGuide.route(model, seat);
@@ -603,17 +613,20 @@
     const focusedPreview = previewing && view === '3d';
     const analyzing = previewing && view === 'analysis';
     const seat = hall.seatMap.get(session.viewing);
-    workspace.classList.toggle('map-only', !previewing);
-    workspace.classList.toggle('focused-preview', focusedPreview);
-    workspace.classList.toggle('show-elevations', analyzing);
+    workspace.classList.remove('map-only', 'focused-preview', 'show-elevations');
     workspace.classList.toggle('wide-map', hall.columns > 12);
-    workspace.hidden = showingRoute;
-    get('seat-selection').hidden = showingRoute;
-    exitPanel.hidden = !showingRoute;
-    mapPanel.hidden = focusedPreview;
-    preview.hidden = !previewing;
-    perspective.hidden = view !== '3d';
-    get('analysis-view').hidden = view !== 'analysis';
+    workspace.hidden = false;
+    get('seat-selection').hidden = false;
+    exitPanel.hidden = !session.confirmation;
+    if (session.confirmation) {
+      const { seats, origin } = session.confirmation;
+      exitSeat.replaceChildren(...seats.map(seat => new Option(seatLabel(seat), seat.id)));
+      exitSeat.value = origin;
+    }
+    mapPanel.hidden = false;
+    preview.hidden = false;
+    perspective.hidden = false;
+    get('analysis-view').hidden = false;
     const currentView = mode === 'map' ? 0 : focusedPreview ? 1 : analyzing ? 2 : -1;
     for (const [index, entry] of viewEntries.entries()) {
       if (index === currentView) entry.setAttribute('aria-current', 'page');
@@ -621,22 +634,18 @@
     }
     viewNavigation.toggleAttribute('data-active-view', currentView !== -1);
     if (currentView !== -1) viewNavigation.style.setProperty('--active-view', currentView);
-    previewTitle.textContent = t(view === 'analysis' ? 'analysisTitle' : 'previewTitle');
-    analysisSeatPicker.hidden = !analyzing;
-    pairedView.textContent = t(analyzing ? 'previewSeat' : 'analyzeSeat');
+    previewTitle.textContent = t('previewTitle');
+    analysisSeatPicker.hidden = false;
+    pairedView.textContent = t('analyzeSeat');
     pairedView.disabled = !seat;
-    get('map-analysis-hint').hidden = !analyzing;
-    for (const picker of [regionPicker, cityPicker, cinemaPicker]) picker.disabled = showingRoute || picker.options.length === 1;
-    for (const button of basisButtons) button.disabled = showingRoute;
+    get('analysis-preview').disabled = !seat;
+    get('map-analysis-hint').hidden = true;
+    for (const picker of [regionPicker, cityPicker, cinemaPicker]) picker.disabled = picker.options.length === 1;
+    for (const button of basisButtons) button.disabled = false;
     for (const [id, button] of seatButtons) {
-      if (analyzing) {
-        button.removeAttribute('aria-pressed');
-        if (id === session.viewing) button.setAttribute('aria-current', 'true');
-        else button.removeAttribute('aria-current');
-      } else {
-        button.removeAttribute('aria-current');
-        button.setAttribute('aria-pressed', session.selected.has(id));
-      }
+      button.setAttribute('aria-pressed', session.selected.has(id));
+      if (id === session.viewing) button.setAttribute('aria-current', 'true');
+      else button.removeAttribute('aria-current');
       button.classList.toggle('selected', session.selected.has(id));
       button.classList.toggle('viewing', previewing && id === session.viewing);
     }
@@ -650,8 +659,8 @@
     clear.disabled = !session.selected.size;
     bookSeats.disabled = !session.selected.size;
     recentExit.hidden = !session.confirmation;
-    previewSelection.disabled = returningToMap || (!focusedPreview && !(analyzing ? seat : session.selected.size));
-    previewSelection.textContent = t(focusedPreview ? 'backToMap' : 'preview');
+    previewSelection.disabled = returningToMap;
+    previewSelection.textContent = t('preview');
     selectViewing.hidden = !seat || !renderer || session.overview;
     selectViewing.textContent = t(session.selected.has(session.viewing) ? 'deselectSeat' : 'selectSeat');
     viewport.classList.toggle('empty', !seat && !session.overview);
@@ -711,19 +720,16 @@
     const centered = yawAim === basePose.yaw && pitchAim === basePose.pitch;
     reset.disabled = !session.viewing || session.overview || !renderer || centered;
     levelView.disabled = !session.viewing || session.overview || !renderer || pitchAim === 0;
-    if (mode === 'preview' && !frame) frame = requestAnimationFrame(draw);
+    if (!frame) frame = requestAnimationFrame(draw);
   }
 
   function draw(now) {
     frame = undefined;
-    if (mode !== 'preview') return;
-    if (view === 'analysis') {
-      const seat = hall.seatMap.get(session.viewing);
-      AnalysisView.plan(plan, hall, session.selected, seat, acoustics.checked);
-      AnalysisView.profile(profile, hall, seat, seat && Auditorium.sightline(hall, seat));
-      return;
-    }
-    if (!renderer) return;
+    const seat = hall.seatMap.get(session.viewing);
+    AnalysisView.plan(plan, hall, session.selected, seat, acoustics.checked);
+    AnalysisView.profile(profile, hall, seat, seat && Auditorium.sightline(hall, seat));
+    if (session.confirmation) drawExitRoute();
+    if (!renderer || !sceneVisible) return;
     const elapsed = Math.min(64, now - (lastDraw ?? now - 16));
     lastDraw = now;
     if (travel) {
@@ -805,14 +811,14 @@
     }
   });
   analysisEntry.addEventListener('click', () => showAnalysis());
-  analysisSeatPicker.addEventListener('click', () => reveal(mapPanel, seatButtons.get(session.viewing) ?? mapTitle));
-  pairedView.addEventListener('click', () => {
-    if (view === 'analysis') enterPreview(true);
-    else showAnalysis();
+  analysisSeatPicker.addEventListener('click', () => {
+    inspectFromAnalysis = true;
+    reveal(mapPanel, seatButtons.get(session.viewing) ?? mapTitle);
   });
+  pairedView.addEventListener('click', () => showAnalysis());
+  get('analysis-preview').addEventListener('click', () => enterPreview(true));
   previewSelection.addEventListener('click', () => {
-    if (mode === 'preview' && view === '3d') leavePreview();
-    else enterPreview(mode === 'preview' && view === 'analysis');
+    enterPreview(mode === 'preview' && view === 'analysis');
   });
   clear.addEventListener('click', () => {
     stopPreviewFlow();
@@ -1004,7 +1010,46 @@
     scheduleDraw();
   });
   for (const element of [viewport, plan, profile, seatScroll, grid]) resize.observe(element);
+  const chapters = [mapPanel, preview, analysisPanel, exitPanel];
+  let scrollFrame;
+  function followScroll() {
+    scrollFrame = undefined;
+    if (performance.now() < navigationUntil || document.fullscreenElement) return;
+    const active = chapters.findLast(panel => !panel.hidden && panel.getBoundingClientRect().top < innerHeight * 0.48) ?? mapPanel;
+    const nextMode = active === mapPanel ? 'map' : active === exitPanel ? 'exit' : 'preview';
+    const nextView = active === analysisPanel ? 'analysis' : '3d';
+    if (mode === nextMode && view === nextView) return;
+    mode = nextMode;
+    view = nextView;
+    const hash = active === mapPanel ? '#seats' : active === preview ? '#preview' : active === analysisPanel ? '#analysis' : '#exit';
+    const url = new URL(location.href);
+    url.hash = hash;
+    history.replaceState(history.state, '', url);
+    render();
+  }
+  window.addEventListener('scroll', () => {
+    if (!scrollFrame) scrollFrame = requestAnimationFrame(followScroll);
+  }, { passive: true });
+  const chapterObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      entry.target.classList.toggle('chapter-visible', entry.isIntersecting);
+      if (entry.target !== preview) continue;
+      sceneVisible = entry.isIntersecting;
+      if (sceneVisible && !sceneEntered) {
+        sceneEntered = true;
+        if (!reduceMotion.matches && !travel && !previewIntro && session.viewing) {
+          session.overview = true;
+          previewIntro = true;
+          moveCamera(false);
+        }
+      }
+      if (sceneVisible) scheduleDraw();
+    }
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.05 });
+  for (const chapter of chapters) chapterObserver.observe(chapter);
   buildSeatMap();
   announce();
   initializeView();
+  if (location.hash === '#analysis') reveal(analysisPanel, analysisTitle);
+  else if (['#preview', '#overview', '#tiers'].includes(location.hash)) reveal(preview, previewTitle);
 })();

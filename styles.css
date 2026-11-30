@@ -328,3 +328,44 @@ button.seat-chip:hover { border-color: var(--accent); }
   .view-navigation button { position: relative; }
   .view-navigation[data-active-view] button[aria-current="page"] { border-color: transparent; background: transparent; }
 }
+
+.topbar { position: sticky; top: 0; z-index: 8; background: #101411f5; backdrop-filter: blur(14px); }
+.topbar-inner { flex-wrap: wrap; gap: 10px 20px; }
+.topbar .view-navigation { position: relative; top: auto; flex: 1; max-width: 490px; min-width: 280px; margin: 10px auto; }
+.topbar .topbar-actions { margin-left: auto; }
+.topbar .prototype { display: none; }
+main { --nav-offset: 100px; }
+.workspace { display: flex; flex-direction: column; align-items: center; gap: clamp(70px, 12vh, 130px); }
+.workspace > .panel { width: min(100%, 1040px); min-height: 0; margin-inline: auto; }
+.workspace > .map-panel { width: min(100%, 870px); }
+.workspace > .preview-panel, .workspace > .analysis-panel { padding: clamp(18px, 3vw, 32px); }
+.workspace > .panel .panel-heading { margin-bottom: 26px; }
+.workspace > .panel h2 { font-size: clamp(24px, 3.5vw, 42px); line-height: 1.12; letter-spacing: -.035em; }
+#analysis-panel { scroll-margin-top: var(--nav-offset); }
+.analysis-panel .chart h3 { font-size: 14px; }
+.selection { position: sticky; bottom: 10px; z-index: 6; width: min(100%, 1040px); margin: 28px auto 0; box-shadow: 0 8px 30px #0006; }
+.workspace .viewport { min-height: min(58vh, 580px); }
+.exit-guide { margin-top: 90px; }
+.data-source { margin-bottom: 26px; }
+.workspace .panel { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .workspace > .panel { transition: opacity 500ms ease, translate 650ms cubic-bezier(.2,.72,.25,1); }
+  .workspace > .panel:not(.chapter-visible) { opacity: .45; translate: 0 16px; }
+}
+@media (max-width: 880px) {
+  .brand-en { display: none; }
+  .topbar .view-navigation { min-width: 230px; }
+}
+@media (max-width: 600px) {
+  .topbar-inner { padding-top: 9px; gap: 0 10px; }
+  .topbar .brand { order: 0; }
+  .topbar .topbar-actions { order: 1; }
+  .topbar .view-navigation { order: 2; flex-basis: 100%; min-width: 0; max-width: none; margin: 9px 0 8px; }
+  main { --nav-offset: 130px; }
+  .workspace > .panel .panel-heading { margin-bottom: 17px; flex-wrap: wrap; }
+  .workspace > .preview-panel, .workspace > .analysis-panel { padding: 16px 10px; }
+  .workspace .viewport { min-height: 230px; aspect-ratio: 5 / 4; }
+  .workspace .preview-heading-actions { flex: 1; }
+  .selection { bottom: 5px; }
+  .workspace + .selection #preview-selection { display: none; }
+}
