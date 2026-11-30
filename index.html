@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#101411">
   <meta name="description" content="影院选座与三维座位视角的交互原型。" data-i18n-content="description">
   <title>映前 · 影院选座</title>
-  <link rel="stylesheet" href="styles.css?v=13">
-  <script defer src="i18n.js?v=13"></script>
-  <script defer src="hall-data.js?v=13"></script>
-  <script defer src="auditorium.js?v=13"></script>
-  <script defer src="analysis-view.js?v=13"></script>
-  <script defer src="exit-guide.js?v=13"></script>
-  <script defer src="app.js?v=13"></script>
+  <link rel="stylesheet" href="styles.css?v=14">
+  <script defer src="i18n.js?v=14"></script>
+  <script defer src="hall-data.js?v=14"></script>
+  <script defer src="auditorium.js?v=14"></script>
+  <script defer src="analysis-view.js?v=14"></script>
+  <script defer src="exit-guide.js?v=14"></script>
+  <script defer src="app.js?v=14"></script>
 </head>
 <body>
   <header class="topbar">
@@ -106,13 +106,17 @@
           <div class="preview-footer">
             <div class="view-metrics" id="view-metrics" aria-live="polite"></div>
             <div class="preview-actions">
-              <div id="row-navigation" class="row-navigation" role="group" aria-label="前后换排" data-i18n-label="rowNavigation">
+              <div id="row-navigation" class="row-navigation" role="group" aria-label="切换观看座位" data-i18n-label="rowNavigation">
+                <button type="button" class="quiet-button" id="seat-left" aria-keyshortcuts="Shift+ArrowLeft" data-i18n="seatLeft"><span aria-hidden="true">←</span> 左邻座</button>
                 <button type="button" class="quiet-button" id="row-forward" aria-keyshortcuts="ArrowUp" data-i18n="rowForward"><span aria-hidden="true">↑</span> 前一排</button>
                 <button type="button" class="quiet-button" id="row-back" aria-keyshortcuts="ArrowDown" data-i18n="rowBack"><span aria-hidden="true">↓</span> 后一排</button>
+                <button type="button" class="quiet-button" id="seat-right" aria-keyshortcuts="Shift+ArrowRight" data-i18n="seatRight"><span aria-hidden="true">→</span> 右邻座</button>
               </div>
               <button type="button" class="quiet-button" id="select-viewing">选此座</button>
               <button type="button" class="quiet-button" id="level-view" data-i18n="levelView">平视</button>
               <button type="button" class="quiet-button" id="reset-view" data-i18n="resetView">回正视角</button>
+              <button type="button" class="quiet-button" id="lighting-mode" aria-pressed="false" data-i18n="screeningMode">放映灯光</button>
+              <button type="button" class="quiet-button" id="fullscreen-view" hidden>全屏</button>
             </div>
           </div>
         </div>

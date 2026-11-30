@@ -80,8 +80,8 @@ const Auditorium = (() => {
     const add = (position, color, uv = [0, 0], textured = 0) => {
       vertices.push(...position, ...color, ...uv, textured);
     };
-    function quad(a, b, c, d, color, texture) {
-      const [start, end, flags] = texture ? [...texture, 1] : [0, 1, 0];
+    function quad(a, b, c, d, color, texture, glow = 0) {
+      const [start, end, flags] = texture ? [...texture, 1] : [0, 1, glow];
       add(a, color, [start, 0], flags);
       add(b, color, [end, 0], flags);
       add(c, color, [end, 1], flags);
@@ -90,33 +90,35 @@ const Auditorium = (() => {
       add(d, color, [start, 1], flags);
     }
     const shade = (color, brightness) => color.map(value => value * brightness);
-    function box(x, y, z, width, height, length, color) {
+    function box(x, y, z, width, height, length, color, glow = 0) {
       const left = x - width / 2, right = x + width / 2;
       const bottom = y - height / 2, top = y + height / 2;
       const front = z - length / 2, back = z + length / 2;
-      quad([left, bottom, front], [left, top, front], [right, top, front], [right, bottom, front], shade(color, 0.83));
-      quad([left, bottom, back], [right, bottom, back], [right, top, back], [left, top, back], color);
-      quad([left, bottom, front], [left, bottom, back], [left, top, back], [left, top, front], shade(color, 0.63));
-      quad([right, bottom, back], [right, bottom, front], [right, top, front], [right, top, back], shade(color, 0.72));
-      quad([left, top, back], [right, top, back], [right, top, front], [left, top, front], shade(color, 1.23));
-      quad([left, bottom, front], [right, bottom, front], [right, bottom, back], [left, bottom, back], shade(color, 0.55));
+      quad([left, bottom, front], [left, top, front], [right, top, front], [right, bottom, front], shade(color, 0.83), null, glow);
+      quad([left, bottom, back], [right, bottom, back], [right, top, back], [left, top, back], color, null, glow);
+      quad([left, bottom, front], [left, bottom, back], [left, top, back], [left, top, front], shade(color, 0.63), null, glow);
+      quad([right, bottom, back], [right, bottom, front], [right, top, front], [right, top, back], shade(color, 0.72), null, glow);
+      quad([left, top, back], [right, top, back], [right, top, front], [left, top, front], shade(color, 1.23), null, glow);
+      quad([left, bottom, front], [right, bottom, front], [right, bottom, back], [left, bottom, back], shade(color, 0.55), null, glow);
     }
     function cushion(x, y, z, width, height, thickness, color) {
-      const radius = 0.10;
       const w = width / 2, h = height / 2;
-      const outline = [[-w + radius, -h], [w - radius, -h], [w, -h + radius], [w, h - radius],
-        [w - radius, h], [-w + radius, h], [-w, h - radius], [-w, -h + radius]];
+      const corner = Math.min(0.072, w * 0.43);
+      const outline = [[-w + corner, -h], [w - corner, -h], [w, -h + corner],
+        [w, h * 0.60], [w * 0.83, h * 0.88], [w * 0.49, h], [-w * 0.49, h],
+        [-w * 0.83, h * 0.88], [-w, h * 0.60], [-w, -h + corner]];
+      const edgeLight = [0.62, 0.71, 0.81, 0.96, 1.12, 1.20, 1.13, 1.00, 0.84, 0.72];
       const front = outline.map(([a, b]) => [x + a, y + b, z - thickness / 2 + b * 0.16]);
       const back = outline.map(([a, b]) => [x + a, y + b, z + thickness / 2 + b * 0.16]);
       const bevel = outline.map(([a, b]) => [x + a * 0.91, y + b * 0.92, z + thickness / 2 + b * 0.16 + 0.035]);
       for (let index = 0; index < outline.length; index++) {
         const next = (index + 1) % outline.length;
-        const brightness = [0.57, 0.68, 0.76, 0.97, 1.44, 1.12, 0.90, 0.65][index];
+        const brightness = edgeLight[index];
         quad(front[index], front[next], back[next], back[index], shade(color, brightness));
         quad(back[index], back[next], bevel[next], bevel[index], shade(color, brightness * 1.10));
-        add([x, y, z + thickness / 2 + 0.035], color);
-        add(bevel[index], color);
-        add(bevel[next], color);
+        add([x, y, z + thickness / 2 + 0.047], shade(color, 1.02));
+        add(bevel[index], shade(color, 0.97 + outline[index][1] / height * 0.21));
+        add(bevel[next], shade(color, 0.97 + outline[next][1] / height * 0.21));
         add([x, y, z - thickness / 2], shade(color, 0.76));
         add(front[next], shade(color, 0.76));
         add(front[index], shade(color, 0.76));
@@ -125,28 +127,37 @@ const Auditorium = (() => {
 
     const { wood, fabric, screen, rows, treads, width, ceiling, length, pitch } = hall;
     const wallX = width / 2;
-    const floorColor = [0.113, 0.106, 0.082];
-    const wall = [0.16, 0.135, 0.103];
-    const dark = [0.055, 0.063, 0.055];
-    const brass = [0.68, 0.49, 0.26];
-    const stepLight = [0.42, 0.33, 0.19];
+    const floorColor = [0.117, 0.114, 0.112];
+    const wall = [0.093, 0.092, 0.100];
+    const dark = [0.041, 0.043, 0.048];
+    const brass = [0.57, 0.38, 0.21];
+    const amber = [0.98, 0.70, 0.38];
+    const stepLight = [0.67, 0.43, 0.23];
     box(0, -0.13, length / 2, width + 0.1, 0.25, length, floorColor);
     box(0, ceiling / 2, 0.15, width + 0.2, ceiling, 0.3, [0.105, 0.112, 0.088]);
     box(0, ceiling / 2, length, width + 0.2, ceiling, 0.23, wall);
-    box(0, ceiling, length / 2, width + 0.2, 0.28, length, [0.083, 0.089, 0.074]);
-    box(0, 0.15, 1.39, width * 0.91, 0.32, 1.87, [0.185, 0.16, 0.106]);
+    box(0, ceiling, length / 2, width + 0.2, 0.28, length, [0.048, 0.052, 0.062]);
+    box(0, 0.15, 1.39, width * 0.91, 0.32, 1.87, [0.15, 0.14, 0.13]);
     box(0, 0.22, 2.34, width * 0.91, 0.04, 0.026, brass);
 
     for (const side of [-1, 1]) {
       box(side * wallX, ceiling / 2, length / 2, 0.25, ceiling, length, wall);
       const trimX = (wallX + screen.width / 2) / 2;
       box(side * trimX, ceiling / 2, 0.40, wallX - screen.width / 2 - 0.22, ceiling * 0.82, 0.23, wood);
-      for (let index = 0; index < Math.floor((length - 1.5) / 0.53); index++) {
-        const z = 0.82 + index * 0.53;
-        box(side * (wallX - 0.20), ceiling / 2, z, 0.22, ceiling * 0.95, 0.19, wood);
-        if (index % 4 === 0) {
-          box(side * (wallX - 0.34), ceiling / 2, z, 0.045, ceiling * 0.87, 0.055, [0.86, 0.62, 0.34]);
-        }
+      for (let z = 1.28; z < length - 0.65; z += 1.16) {
+        const base = treads.find(tread => z < tread.end).height;
+        const panelHeight = ceiling - base - 0.45;
+        const lightHeight = Math.min(panelHeight - 0.4, 4.7 + ceiling * 0.22);
+        if (lightHeight <= 0) continue;
+        const y = base + 0.42 + lightHeight / 2;
+        box(side * (wallX - 0.20), base + panelHeight / 2, z, 0.25, panelHeight, 0.94, shade(wood, 0.68));
+        box(side * (wallX - 0.36), y, z - 0.45, 0.075, lightHeight + 0.07, 0.18, brass);
+        box(side * (wallX - 0.42), y, z - 0.45, 0.042, lightHeight, 0.064, amber, 2);
+      }
+      for (let z = 3.8; z < length - 0.8; z += 4.25) {
+        const x = side * wallX * 0.44;
+        box(x, ceiling - 0.19, z, 0.25, 0.11, 0.25, dark);
+        box(x, ceiling - 0.252, z, 0.10, 0.018, 0.10, amber, 2);
       }
       box(side * (wallX - 0.60), ceiling - 0.31, length / 2, 0.07, 0.05, length - 1.0, [0.49, 0.37, 0.22]);
       box(side * trimX, ceiling / 2, 0.55, 0.037, ceiling * 0.70, 0.037, brass);
@@ -178,7 +189,7 @@ const Auditorium = (() => {
         const next = row[column + 1];
         if (next && next.slot - seat.slot > 1) {
           box((seat.x + next.x) / 2, height + 0.007, start + 0.024,
-            next.x - seat.x - pitch, 0.014, 0.038, stepLight);
+            next.x - seat.x - pitch, 0.014, 0.038, stepLight, 3);
         }
       }
     }
@@ -186,7 +197,7 @@ const Auditorium = (() => {
     for (const [index, row] of rows.entries()) {
       for (const seat of row) {
         const { x, z, floor } = seat;
-        const textile = shade(fabric, index % 2 === 0 ? 1.0 : 0.9);
+        const textile = shade(fabric, index % 2 === 0 ? 1.08 : 0.95);
         const chairWidth = pitch * 0.79;
         const cushionDepth = 0.60;
         box(x, floor + 0.16, z, chairWidth * 0.62, 0.34, 0.38, dark);
@@ -312,7 +323,7 @@ const Auditorium = (() => {
       attribute float textured;
       uniform vec3 eye, right, up, forward;
       uniform vec2 scale;
-      varying vec3 tint;
+      varying vec3 tint, worldPosition;
       varying vec2 texCoord;
       varying float useTexture, depthFromSeat;
       void main() {
@@ -321,6 +332,7 @@ const Auditorium = (() => {
         gl_Position = vec4(dot(delta, right) * scale.x, dot(delta, up) * scale.y,
           depth * 1.0016 - 0.1601, depth);
         tint = color;
+        worldPosition = position;
         texCoord = uv;
         useTexture = textured;
         depthFromSeat = depth;
@@ -329,14 +341,30 @@ const Auditorium = (() => {
     const fragment = shader(gl.FRAGMENT_SHADER, `
       precision mediump float;
       uniform sampler2D film;
-      varying vec3 tint;
+      uniform float wallScale, screening;
+      varying vec3 tint, worldPosition;
       varying vec2 texCoord;
       varying float useTexture, depthFromSeat;
       void main() {
-        vec3 base = tint;
-        if (useTexture > 0.5) base = texture2D(film, texCoord).rgb;
-        float haze = clamp(depthFromSeat * 0.010, 0.0, 0.22);
-        gl_FragColor = vec4(mix(base, vec3(0.075, 0.090, 0.078), haze), 1.0);
+        vec3 base;
+        if (useTexture > 2.5) {
+          base = tint * mix(1.24, 0.62, screening);
+        } else if (useTexture > 1.5) {
+          base = tint * mix(1.24, 0.15, screening);
+        } else if (useTexture > 0.5) {
+          base = texture2D(film, texCoord).rgb * 1.12;
+        } else {
+          float screenLight = exp(-max(0.0, worldPosition.z) * 0.072);
+          float wallLight = smoothstep(0.34, 1.0, abs(worldPosition.x) * wallScale);
+          float bands = 0.65 + 0.35 * cos((worldPosition.z - 0.83) * 5.4165);
+          float roomLight = 0.77 + 0.28 * screenLight + 0.30 * wallLight;
+          base = tint * mix(roomLight, 0.25 + 0.40 * screenLight, screening);
+          base += vec3(0.030, 0.044, 0.058) * screenLight;
+          base += vec3(0.069, 0.039, 0.016) * wallLight * bands * (1.0 - 0.88 * screening);
+          float haze = clamp(depthFromSeat * 0.004, 0.0, 0.15);
+          base = mix(base, vec3(0.049, 0.055, 0.066), haze);
+        }
+        gl_FragColor = vec4(base, 1.0);
       }
     `);
     const program = gl.createProgram();
@@ -353,7 +381,7 @@ const Auditorium = (() => {
       gl.enableVertexAttribArray(location);
       gl.vertexAttribPointer(location, size, gl.FLOAT, false, 36, offset * 4);
     }
-    const uniforms = Object.fromEntries(['eye', 'right', 'up', 'forward', 'scale', 'film']
+    const uniforms = Object.fromEntries(['eye', 'right', 'up', 'forward', 'scale', 'film', 'wallScale', 'screening']
       .map(name => [name, gl.getUniformLocation(program, name)]));
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -382,6 +410,7 @@ const Auditorium = (() => {
       const { mesh, frames } = assets;
       if (renderedHall !== hall) {
         gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
+        gl.uniform1f(uniforms.wallScale, 2 / hall.width);
         rowEnds = mesh.rowEnds;
       }
       if (!frames.has(english)) frames.set(english, makeFilmFrame(hall.screen));
@@ -390,7 +419,7 @@ const Auditorium = (() => {
       renderedEnglish = english;
     }
 
-    function draw(hall, pose, moving, seat) {
+    function draw(hall, pose, moving, seat, screening = 0) {
       const { clientWidth, clientHeight } = canvas;
       if (!clientWidth || !clientHeight || gl.isContextLost()) return;
       setHall(hall);
@@ -419,6 +448,7 @@ const Auditorium = (() => {
       gl.uniform3f(uniforms.right, ...right);
       gl.uniform3f(uniforms.up, ...up);
       gl.uniform2f(uniforms.scale, magnification / aspect, magnification);
+      gl.uniform1f(uniforms.screening, screening);
       // A row whose whole bounding box is behind the camera contributes no pixels.
       let visibleRows = hall.rows.length;
       if (forward[2] < -0.01) {

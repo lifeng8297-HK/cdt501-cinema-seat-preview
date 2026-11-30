@@ -58,8 +58,9 @@ h1 { margin: 10px 0 0; font-size: clamp(36px, 5vw, 56px); line-height: 1.15; let
 .workspace.wide-map { grid-template-columns: minmax(0, 1.03fr) minmax(0, 1.12fr); }
 .workspace.map-only { grid-template-columns: minmax(0, 565px); justify-content: center; }
 .workspace.wide-map.map-only { grid-template-columns: minmax(0, 690px); }
-.workspace.focused-preview { display: block; width: min(100%, 690px); margin-inline: auto; }
-.workspace.map-only + .selection, .workspace.focused-preview + .selection { width: min(100%, 690px); margin-inline: auto; }
+.workspace.focused-preview, .workspace.focused-preview + .selection { width: min(100%, 760px); margin-inline: auto; }
+.workspace.focused-preview { display: block; }
+.workspace.map-only + .selection { width: min(100%, 690px); margin-inline: auto; }
 .panel { min-width: 0; display: flex; flex-direction: column; min-height: 470px; padding: 21px; border: 1px solid var(--border); border-radius: 17px; background: var(--panel); }
 .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 17px; }
 h2 { margin: 0; font-size: 17px; font-weight: 700; }
@@ -92,12 +93,14 @@ h2 { margin: 0; font-size: 17px; font-weight: 700; }
 .key.selected { border-color: var(--accent); background: var(--accent); }
 .map-only .preview-only { display: none; }
 .perspective-view { display: flex; flex: 1; min-width: 0; flex-direction: column; }
-.viewport { position: relative; display: grid; flex: 1; min-height: 332px; isolation: isolate; overflow: hidden; border-radius: 11px; background: #101614; border: 1px solid #3b473c; }
+.perspective-view:fullscreen { width: 100%; height: 100%; padding: 12px; background: #101411; }
+.perspective-view:fullscreen .viewport { min-height: 0; aspect-ratio: auto; }
+.viewport { position: relative; display: grid; flex: 1; min-height: 390px; isolation: isolate; overflow: hidden; border-radius: 11px; background: #101614; border: 1px solid #3b473c; }
 #auditorium { display: block; position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 #auditorium:active { cursor: grabbing; }
 #auditorium:focus-visible { outline-offset: -3px; }
 .viewport.overview #auditorium { cursor: pointer; }
-.view-vignette { pointer-events: none; position: absolute; inset: 0; box-shadow: inset 0 0 45px 6px #05090c70; }
+.view-vignette { pointer-events: none; position: absolute; inset: 0; box-shadow: inset 0 0 54px 7px #05060872; }
 .viewport.empty canvas { opacity: .32; }
 .view-empty, .view-error { position: relative; z-index: 1; align-self: center; justify-self: center; padding: 12px 15px; text-align: center; background: #162217e8; color: var(--ink); border: 1px solid #475841; border-radius: 8px; }
 .view-empty { pointer-events: none; }
@@ -121,6 +124,7 @@ h2 { margin: 0; font-size: 17px; font-weight: 700; }
 .quiet-button { border: 1px solid #485748; border-radius: 7px; background: transparent; color: #d1ddce; font-size: 13px; padding: 7px 11px; white-space: nowrap; }
 .quiet-button:hover:not(:disabled) { background: #2e3e2e; border-color: #71886a; }
 .quiet-button:disabled { opacity: .45; }
+.quiet-button[aria-pressed="true"] { border-color: #8d9e67; background: #303d29; color: var(--accent); }
 .analysis-view { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .chart { min-width: 0; padding: 10px; background: #121b17; border-radius: 9px; border: 1px solid #3b473c; }
 .chart-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; flex-wrap: wrap; }
@@ -239,7 +243,7 @@ button.seat-chip:hover { border-color: var(--accent); }
   .seat-chips { flex: 1 1 100%; }
   .selection > .selection-actions { width: 100%; }
   .selection-actions button { min-height: 36px; }
-  .viewport, .wide-map .viewport { min-height: 200px; }
+  .viewport, .wide-map .viewport { min-height: 200px; aspect-ratio: 5 / 4; }
   html:lang(en) .view-drag, html:lang(en) .view-seat { max-width: 45%; font-size: 11px; }
   html:lang(en) .camera-button { max-width: 48%; font-size: 11px; }
   .analysis-view { grid-template-columns: minmax(0, 1fr); }

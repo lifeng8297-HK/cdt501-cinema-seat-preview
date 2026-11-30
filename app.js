@@ -19,6 +19,8 @@
   let yawAim = pose.yaw;
   let pitchAim = pose.pitch;
   let zoomAim = pose.zoom;
+  let screening = false;
+  let lighting = 0;
   let drag;
   let renderer;
   let frame;
@@ -52,6 +54,10 @@
   const rowNavigation = get('row-navigation');
   const rowForward = get('row-forward');
   const rowBack = get('row-back');
+  const seatLeft = get('seat-left');
+  const seatRight = get('seat-right');
+  const lightingMode = get('lighting-mode');
+  const fullscreen = get('fullscreen-view');
   const clear = get('clear-selection');
   const error = get('view-error');
   const seatingEntry = get('seating-entry');
@@ -88,19 +94,19 @@
         return { x, y, z, yaw: Math.atan2(-x, -depth),
           pitch: Math.atan2(rear.floor / 2 + 0.6 - y, Math.hypot(x, depth)), lens: 1.21, zoom: session.zoom, overhead: 1 };
       }
-      const y = rear.floor + Math.max(4, hall.screen.height * 0.32);
-      const z = hall.length - 0.57;
-      const upper = Math.atan2(hall.screen.bottom + hall.screen.height - y, z - hall.screen.z);
-      const lower = Math.atan2(rear.floor + 0.65 - y, z - rear.z);
-      return { x: 0, y, z, yaw: 0, pitch: (upper + lower) / 2, lens: Math.min(1.56, upper - lower + 0.14), zoom: session.zoom, overhead: 1 };
+      const y = Math.min(hall.ceiling - 0.55, rear.floor + Math.max(6, hall.screen.height * 0.53));
+      const z = hall.length - 0.70;
+      const upper = Math.atan2(hall.screen.bottom + hall.screen.height * 0.76 - y, z - hall.screen.z);
+      const lower = Math.atan2(rear.floor + 0.45 - y, z - rear.z);
+      return { x: 0, y, z, yaw: 0, pitch: (upper + lower) / 2,
+        lens: Math.max(1.05, Math.min(1.64, upper - lower + 0.23)), zoom: session.zoom, overhead: 1 };
     }
     const seat = hall.seatMap.get(session.viewing ?? hall.demo[0]);
-    const { angle, eye, topElevation, bottomElevation } = Auditorium.sightline(hall, seat);
+    const { angle, eye, centerElevation } = Auditorium.sightline(hall, seat);
     const radians = Math.PI / 180;
     return {
       x: seat.x, y: eye, z: seat.z,
-      yaw: angle * radians, pitch: (topElevation + bottomElevation) * radians / 2,
-      lens: Math.max(Math.PI / 3, Math.min(1.42, (topElevation - bottomElevation) * radians + 0.16)), zoom: 1, overhead: 0
+      yaw: angle * radians, pitch: centerElevation * radians - 0.13, lens: 1.36, zoom: 1, overhead: 0
     };
   }
 
@@ -290,9 +296,28 @@
       source: { ...pose },
       target: next,
       start: performance.now(),
-      duration: changingHeight ? (session.overview ? 1000 : 1180) : Math.min(730, 410 + distance * 24),
-      lift: changingHeight ? 0.52 : Math.min(0.50, distance * 0.10)
+      duration: changingHeight ? Math.min(1550, 1120 + distance * 18) : Math.min(840, 390 + distance * 27),
+      controls: changingHeight ? flightControls(pose, next) : null,
+      lift: changingHeight ? 0 : Math.min(0.38, distance * 0.09)
     };
+  }
+
+  function flightControls(source, target) {
+    const descending = source.overhead > target.overhead;
+    const [upper, lower] = descending ? [source, target] : [target, source];
+    const depth = upper.z - lower.z;
+    const drop = upper.y - lower.y;
+    const cruise = {
+      x: upper.x + (lower.x - upper.x) * 0.40,
+      y: upper.y - drop * 0.10,
+      z: upper.z - depth * 0.42
+    };
+    const approach = {
+      x: lower.x,
+      y: lower.y + drop * 0.32,
+      z: lower.z + Math.sign(depth) * Math.min(1.5, Math.abs(depth) * 0.22)
+    };
+    return descending ? [cruise, approach] : [approach, cruise];
   }
 
   function changeHall(option) {
@@ -400,6 +425,26 @@
     const focused = document.activeElement;
     inspectSeat(nearest);
     if ((focused === rowForward || focused === rowBack) && focused.disabled) canvas.focus({ preventScroll: true });
+  }
+
+  function neighborSeat(seat, offset) {
+    if (!seat) return;
+    const row = hall.rows[seat.row - 1];
+    const index = row.indexOf(seat);
+    return row[index + offset];
+  }
+
+  function moveAcrossRow(offset) {
+    const next = neighborSeat(hall.seatMap.get(session.viewing), offset);
+    if (!next) return;
+    const focused = document.activeElement;
+    inspectSeat(next);
+    if ((focused === seatLeft || focused === seatRight) && focused.disabled) canvas.focus({ preventScroll: true });
+  }
+
+  function updateFullscreen() {
+    fullscreen.hidden = !renderer || !document.fullscreenEnabled;
+    fullscreen.textContent = t(document.fullscreenElement === perspective ? 'exitFullscreen' : 'fullscreen');
   }
 
   function stopPreviewFlow() {
@@ -549,6 +594,11 @@
     rowNavigation.hidden = !seat || !renderer;
     rowForward.disabled = !seat || seat.row === 1;
     rowBack.disabled = !seat || seat.row === hall.rows.length;
+    seatLeft.disabled = !neighborSeat(seat, -1);
+    seatRight.disabled = !neighborSeat(seat, 1);
+    lightingMode.hidden = !renderer;
+    lightingMode.setAttribute('aria-pressed', screening);
+    updateFullscreen();
     get('view-empty').hidden = Boolean(seat) || session.overview || !renderer;
     get('view-drag').hidden = !renderer || (!seat && !session.overview);
     get('view-drag').textContent = t(session.overview ? 'overviewTip' : 'seatTip');
@@ -611,11 +661,19 @@
     if (travel) {
       const progress = Math.max(0, Math.min(1, (now - travel.start) / travel.duration));
       const eased = progress ** 3 * (10 + progress * (-15 + 6 * progress));
-      const { source, target, lift } = travel;
+      const { source, target, controls, lift } = travel;
       for (const key of ['x', 'y', 'z', 'lens', 'overhead']) {
         pose[key] = source[key] + (target[key] - source[key]) * eased;
       }
-      pose.y += Math.sin(Math.PI * eased) * lift;
+      if (controls) {
+        const inverse = 1 - eased;
+        for (const key of ['x', 'y', 'z']) {
+          pose[key] = inverse ** 3 * source[key] + 3 * inverse ** 2 * eased * controls[0][key] +
+            3 * inverse * eased ** 2 * controls[1][key] + eased ** 3 * target[key];
+        }
+      } else {
+        pose.y += Math.sin(Math.PI * eased) * lift;
+      }
       const yawDelta = Math.atan2(Math.sin(yawAim - source.yaw), Math.cos(yawAim - source.yaw));
       pose.yaw = progress === 1 ? yawAim : source.yaw + yawDelta * eased;
       pose.pitch = source.pitch + (pitchAim - source.pitch) * eased;
@@ -630,15 +688,18 @@
       pose.pitch += (pitchAim - pose.pitch) * blend;
       pose.zoom += (zoomAim - pose.zoom) * blend;
     }
+    const targetLighting = Number(screening);
+    const dimming = !reduceMotion.matches && Math.abs(lighting - targetLighting) > 0.004;
+    lighting = dimming ? lighting + (targetLighting - lighting) * (1 - Math.exp(-elapsed / 70)) : targetLighting;
     const moving = Boolean(travel || aiming || drag?.moved) && !reduceMotion.matches;
-    const marker = renderer.draw(hall, pose, moving, hall.seatMap.get(session.viewing));
+    const marker = renderer.draw(hall, pose, moving, hall.seatMap.get(session.viewing), lighting);
     if (previewIntro) {
       previewIntro = false;
       previewTimer = setTimeout(() => {
         session.overview = false;
         moveCamera(true);
         render();
-      }, 230);
+      }, 170);
     }
     worldSeat.hidden = !marker;
     if (marker) {
@@ -649,7 +710,7 @@
       showMap();
       return;
     }
-    if (travel || aiming) scheduleDraw();
+    if (travel || aiming || dimming) scheduleDraw();
   }
 
   function turn(yaw, pitch = pitchAim) {
@@ -718,6 +779,24 @@
   for (const [button, offset] of [[rowForward, -1], [rowBack, 1]]) {
     button.addEventListener('click', () => moveRow(offset));
   }
+  for (const [button, offset] of [[seatLeft, -1], [seatRight, 1]]) {
+    button.addEventListener('click', () => moveAcrossRow(offset));
+  }
+  lightingMode.addEventListener('click', () => {
+    screening = !screening;
+    lightingMode.setAttribute('aria-pressed', screening);
+    scheduleDraw();
+  });
+  fullscreen.addEventListener('click', async () => {
+    try {
+      if (document.fullscreenElement === perspective) await document.exitFullscreen();
+      else await perspective.requestFullscreen();
+    } catch (reason) {
+      console.warn(reason);
+      fullscreen.hidden = true;
+    }
+  });
+  document.addEventListener('fullscreenchange', updateFullscreen);
   cameraToggle.addEventListener('click', () => {
     stopPreviewFlow();
     session.overview = !session.overview;
@@ -727,9 +806,8 @@
   sideCamera.addEventListener('click', () => {
     stopPreviewFlow();
     session.side = !session.side;
-    moveCamera(false);
+    moveCamera(true);
     render();
-    fadeScene();
   });
   reduceMotion.addEventListener('change', () => {
     if (reduceMotion.matches && travel) changeView(session.viewing, false);
@@ -783,6 +861,11 @@
     if (!session.viewing || !renderer || event.altKey || event.ctrlKey || event.metaKey) return;
     if (!event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
       moveRow(event.key === 'ArrowUp' ? -1 : 1);
+      event.preventDefault();
+      return;
+    }
+    if (event.shiftKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      moveAcrossRow(event.key === 'ArrowLeft' ? -1 : 1);
       event.preventDefault();
       return;
     }
