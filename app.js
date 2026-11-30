@@ -32,7 +32,8 @@
   let panelEntrance;
   let navigationUntil = 0;
   let sceneVisible = false;
-  let sceneEntered = false;
+  let manualCamera = false;
+  let scrollDistance = 0;
   let inspectFromAnalysis = false;
 
   const get = id => document.getElementById(id);
@@ -42,6 +43,7 @@
   const mapPanel = get('map-panel');
   const mapTitle = get('map-title');
   const preview = get('preview-panel');
+  const previewStory = get('preview-story');
   const previewTitle = get('preview-title');
   const analysisPanel = get('analysis-panel');
   const analysisTitle = get('analysis-title');
@@ -83,6 +85,9 @@
   const exitMap = get('exit-map');
   const exitSeat = get('exit-seat');
   const recentExit = get('recent-exit');
+  const dock = get('seat-selection');
+  const dockExpand = get('dock-expand');
+  const previewControls = get('preview-controls');
   const basisButtons = Array.from(document.querySelectorAll('[data-basis]'));
   const regionPicker = get('region-picker');
   const cityPicker = get('city-picker');
@@ -345,6 +350,49 @@
     return descending ? [cruise, approach] : [approach, cruise];
   }
 
+  function interpolateCamera(source, target, progress, controls, lift = 0) {
+    const result = {};
+    for (const key of ['x', 'y', 'z', 'lens', 'overhead', 'pitch', 'zoom']) {
+      result[key] = source[key] + (target[key] - source[key]) * progress;
+    }
+    const yawDelta = Math.atan2(Math.sin(target.yaw - source.yaw), Math.cos(target.yaw - source.yaw));
+    result.yaw = source.yaw + yawDelta * progress;
+    if (controls) {
+      const inverse = 1 - progress;
+      for (const key of ['x', 'y', 'z']) {
+        result[key] = inverse ** 3 * source[key] + 3 * inverse ** 2 * progress * controls[0][key] +
+          3 * inverse * progress ** 2 * controls[1][key] + progress ** 3 * target[key];
+      }
+    } else result.y += Math.sin(Math.PI * progress) * lift;
+    return result;
+  }
+
+  function resizeStory() {
+    scrollDistance = reduceMotion.matches || !renderer ? 0 : Math.min(760, innerHeight * 0.9);
+    previewStory.style.setProperty('--story-height', (preview.offsetHeight + scrollDistance) + 'px');
+  }
+
+  function updateScrollCamera() {
+    if (manualCamera || reduceMotion.matches || !scrollDistance || !session.viewing || document.fullscreenElement) return;
+    const offset = parseFloat(getComputedStyle(workspace.parentElement).getPropertyValue('--nav-offset'));
+    const progress = Math.max(0, Math.min(1, (offset - previewStory.getBoundingClientRect().top) / scrollDistance));
+    const eased = progress * progress * (3 - 2 * progress);
+    const previousOverview = session.overview;
+    session.overview = true;
+    session.side = false;
+    const source = cameraPose();
+    session.overview = false;
+    const target = cameraPose();
+    pose = interpolateCamera(source, target, eased, flightControls(source, target));
+    basePose = target;
+    yawAim = pose.yaw;
+    pitchAim = pose.pitch;
+    zoomAim = pose.zoom;
+    travel = undefined;
+    session.overview = progress < 0.995;
+    if (previousOverview !== session.overview) render();
+  }
+
   function changeHall(option, updateLocation = true) {
     if (hall === option) return;
     stopPreviewFlow();
@@ -481,6 +529,7 @@
   }
 
   function stopPreviewFlow() {
+    manualCamera = true;
     clearTimeout(previewTimer);
     previewIntro = false;
     returningToMap = false;
@@ -562,7 +611,8 @@
     session.viewing ??= Array.from(session.selected).at(-1);
     mode = 'preview';
     view = '3d';
-    previewIntro = !overview && !atSeat && Boolean(renderer) && !reduceMotion.matches && Boolean(session.viewing);
+    previewIntro = false;
+    manualCamera = atSeat || Boolean(overview);
     session.overview = Boolean(overview) || !session.viewing || previewIntro;
     session.side = overview === '#tiers';
     if (record) rememberPage('#preview');
@@ -612,6 +662,10 @@
     const showingRoute = mode === 'exit';
     const focusedPreview = previewing && view === '3d';
     const analyzing = previewing && view === 'analysis';
+    dock.dataset.context = focusedPreview ? 'preview' : showingRoute ? 'route' : analyzing ? 'analysis' : 'map';
+    previewControls.hidden = !focusedPreview || !renderer || document.fullscreenElement;
+    if (!focusedPreview) previewControls.open = false;
+    dockExpand.textContent = t(dockExpand.getAttribute('aria-expanded') === 'true' ? 'dockLess' : 'dockMore');
     const seat = hall.seatMap.get(session.viewing);
     workspace.classList.remove('map-only', 'focused-preview', 'show-elevations');
     workspace.classList.toggle('wide-map', hall.columns > 12);
@@ -730,24 +784,14 @@
     AnalysisView.profile(profile, hall, seat, seat && Auditorium.sightline(hall, seat));
     if (session.confirmation) drawExitRoute();
     if (!renderer || !sceneVisible) return;
+    updateScrollCamera();
     const elapsed = Math.min(64, now - (lastDraw ?? now - 16));
     lastDraw = now;
     if (travel) {
       const progress = Math.max(0, Math.min(1, (now - travel.start) / travel.duration));
       const eased = progress ** 3 * (10 + progress * (-15 + 6 * progress));
       const { source, target, controls, lift } = travel;
-      for (const key of ['x', 'y', 'z', 'lens', 'overhead']) {
-        pose[key] = source[key] + (target[key] - source[key]) * eased;
-      }
-      if (controls) {
-        const inverse = 1 - eased;
-        for (const key of ['x', 'y', 'z']) {
-          pose[key] = inverse ** 3 * source[key] + 3 * inverse ** 2 * eased * controls[0][key] +
-            3 * inverse * eased ** 2 * controls[1][key] + eased ** 3 * target[key];
-        }
-      } else {
-        pose.y += Math.sin(Math.PI * eased) * lift;
-      }
+      pose = interpolateCamera(source, target, eased, controls, lift);
       const yawDelta = Math.atan2(Math.sin(yawAim - source.yaw), Math.cos(yawAim - source.yaw));
       pose.yaw = progress === 1 ? yawAim : source.yaw + yawDelta * eased;
       pose.pitch = source.pitch + (pitchAim - source.pitch) * eased;
@@ -756,7 +800,7 @@
     }
     const aiming = !reduceMotion.matches && Math.max(Math.abs(pose.yaw - yawAim),
       Math.abs(pose.pitch - pitchAim), Math.abs(pose.zoom - zoomAim)) > 0.001;
-    if (!travel) {
+    if (!travel && (manualCamera || reduceMotion.matches)) {
       const blend = aiming ? 1 - Math.exp(-elapsed / 29) : 1;
       pose.yaw += (yawAim - pose.yaw) * blend;
       pose.pitch += (pitchAim - pose.pitch) * blend;
@@ -794,6 +838,15 @@
   }
 
   seatingEntry.addEventListener('click', () => showMap());
+  dockExpand.addEventListener('click', () => {
+    const expanded = dockExpand.getAttribute('aria-expanded') !== 'true';
+    dockExpand.setAttribute('aria-expanded', expanded);
+    dock.classList.toggle('expanded', expanded);
+    render();
+  });
+  previewControls.addEventListener('toggle', () => {
+    if (previewControls.open) manualCamera = true;
+  });
   previewEntry.addEventListener('click', () => {
     if (mode === 'preview' && view === '3d') reveal(preview, renderer ? canvas : previewTitle);
     else enterPreview(mode !== 'map');
@@ -913,6 +966,7 @@
       panelEntrance?.cancel();
       if (travel) changeView(session.viewing, false);
     }
+    resizeStory();
     scheduleDraw();
   });
 
@@ -1006,14 +1060,16 @@
   });
   canvas.addEventListener('webglcontextrestored', initializeView);
   const resize = new ResizeObserver(() => {
+    resizeStory();
     detectOverflow();
     scheduleDraw();
   });
-  for (const element of [viewport, plan, profile, seatScroll, grid]) resize.observe(element);
+  for (const element of [preview, viewport, plan, profile, seatScroll, grid]) resize.observe(element);
   const chapters = [mapPanel, preview, analysisPanel, exitPanel];
   let scrollFrame;
   function followScroll() {
     scrollFrame = undefined;
+    if (!manualCamera && sceneVisible) scheduleDraw();
     if (performance.now() < navigationUntil || document.fullscreenElement) return;
     const active = chapters.findLast(panel => !panel.hidden && panel.getBoundingClientRect().top < innerHeight * 0.48) ?? mapPanel;
     const nextMode = active === mapPanel ? 'map' : active === exitPanel ? 'exit' : 'preview';
@@ -1028,6 +1084,7 @@
     render();
   }
   window.addEventListener('scroll', () => {
+    if (performance.now() >= navigationUntil && !document.fullscreenElement) manualCamera = false;
     if (!scrollFrame) scrollFrame = requestAnimationFrame(followScroll);
   }, { passive: true });
   const chapterObserver = new IntersectionObserver(entries => {
@@ -1035,14 +1092,6 @@
       entry.target.classList.toggle('chapter-visible', entry.isIntersecting);
       if (entry.target !== preview) continue;
       sceneVisible = entry.isIntersecting;
-      if (sceneVisible && !sceneEntered) {
-        sceneEntered = true;
-        if (!reduceMotion.matches && !travel && !previewIntro && session.viewing) {
-          session.overview = true;
-          previewIntro = true;
-          moveCamera(false);
-        }
-      }
       if (sceneVisible) scheduleDraw();
     }
   }, { rootMargin: '0px 0px -8% 0px', threshold: 0.05 });

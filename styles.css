@@ -349,8 +349,65 @@ main { --nav-offset: 100px; }
 .data-source { margin-bottom: 26px; }
 .workspace .panel { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
-  .workspace > .panel { transition: opacity 500ms ease, translate 650ms cubic-bezier(.2,.72,.25,1); }
-  .workspace > .panel:not(.chapter-visible) { opacity: .45; translate: 0 16px; }
+  .workspace > .panel, .preview-story > .panel { transition: opacity 500ms ease; }
+  .workspace > .panel:not(.chapter-visible) { opacity: .45; }
+}
+
+.preview-story { width: min(100%, 1040px); height: var(--story-height, auto); }
+.preview-story > .preview-panel { position: sticky; top: var(--nav-offset); width: 100%; padding: clamp(18px, 3vw, 32px); }
+.preview-story h2 { font-size: clamp(24px, 3.5vw, 42px); line-height: 1.12; letter-spacing: -.035em; }
+.preview-story .viewport { min-height: min(50svh, 500px); }
+.fullscreen-toggle { inset: 12px auto auto 50%; transform: translateX(-50%); }
+.selection { position: fixed; left: 50%; transform: translateX(-50%); width: min(calc(100% - 28px), 630px); min-height: 66px; padding: 10px 14px; gap: 10px; margin-top: 0; transition: width 280ms cubic-bezier(.2,.72,.25,1), padding 220ms ease; }
+.selection.expanded { width: min(calc(100% - 28px), 1040px); flex-wrap: wrap; }
+main { padding-bottom: 130px; }
+.selection:not(.expanded) .seat-chips,
+.selection:not(.expanded) #selection-status,
+.selection:not(.expanded) #clear-selection,
+.selection #preview-selection { display: none; }
+.selection-info { min-width: 0; margin-right: auto; }
+.dock-controls { position: relative; }
+.dock-controls summary { list-style: none; cursor: pointer; white-space: nowrap; }
+.dock-controls summary::-webkit-details-marker { display: none; }
+.dock-controls .preview-actions { position: absolute; bottom: calc(100% + 18px); right: -80px; width: min(480px, calc(100vw - 42px)); padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: #1a211bf5; box-shadow: 0 12px 40px #0007; }
+.dock-controls .row-navigation { width: 100%; justify-content: space-between; }
+.quiet-button, .book-button, .dock-controls summary { min-height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.dock-controls summary { border: 1px solid #485748; border-radius: 7px; padding: 7px 11px; font-size: 13px; }
+button { touch-action: manipulation; }
+.view-metrics strong, .analysis-metrics dd, #seat-count { font-variant-numeric: tabular-nums; }
+.view-metrics strong { display: inline-block; min-width: 4.5ch; }
+.row-navigation button { flex: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .quiet-button, .book-button, .dock-controls summary { transition: transform 140ms ease, background 160ms ease, border-color 160ms ease; }
+  .quiet-button:active:not(:disabled), .book-button:active:not(:disabled) { transform: scale(.97); }
+  .chapter-visible > .panel-heading { animation: chapter-layer 440ms cubic-bezier(.2,.72,.25,1) both; }
+  .chapter-visible .map, .chapter-visible .perspective-view, .chapter-visible .analysis-view { animation: chapter-layer 560ms 80ms cubic-bezier(.2,.72,.25,1) both; }
+  .chapter-visible .legend, .chapter-visible .preview-footer { animation: chapter-layer 400ms 160ms ease-out both; }
+  .dock-controls[open] .preview-actions { animation: chapter-layer 220ms ease-out; }
+}
+@keyframes chapter-layer {
+  from { opacity: .25; translate: 0 12px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@media (max-width: 600px) {
+  .preview-story > .preview-panel { padding: 16px 10px; }
+  .preview-story .panel-heading { flex-wrap: wrap; }
+  .preview-story .viewport { min-height: 220px; max-height: 45svh; aspect-ratio: 5 / 4; }
+  .selection { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; }
+  .selection h2 { font-size: 11px; }
+  .selection:not(.expanded) .selection-info h2 { font-size: 0; }
+  .selection #seat-count { font-size: 12px; }
+  .selection .selection-actions { margin-left: 0; gap: 4px; }
+  .selection .quiet-button, .selection .book-button, .dock-controls summary { padding-inline: 6px; font-size: 11px; }
+  .selection.expanded .seat-chips { flex-basis: 100%; order: 3; }
+  .dock-controls .preview-actions { position: fixed; bottom: calc(100% + 12px); left: 0; right: 0; width: 100%; }
+  .fullscreen-toggle { inset: 12px 12px auto auto; transform: none; }
+  .side-camera { top: 50px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .preview-story { height: auto; }
+  .preview-story > .preview-panel { position: relative; top: auto; }
+  .selection { transition: none; }
 }
 @media (max-width: 880px) {
   .brand-en { display: none; }

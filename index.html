@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#101411">
   <meta name="description" content="影院选座与三维座位视角的交互原型。" data-i18n-content="description">
   <title>映前 · 影院选座</title>
-  <link rel="stylesheet" href="styles.css?v=17">
-  <script defer src="i18n.js?v=17"></script>
-  <script defer src="hall-data.js?v=17"></script>
-  <script defer src="auditorium.js?v=17"></script>
-  <script defer src="analysis-view.js?v=17"></script>
-  <script defer src="exit-guide.js?v=17"></script>
-  <script defer src="app.js?v=17"></script>
+  <link rel="stylesheet" href="styles.css?v=18">
+  <script defer src="i18n.js?v=18"></script>
+  <script defer src="hall-data.js?v=18"></script>
+  <script defer src="auditorium.js?v=18"></script>
+  <script defer src="analysis-view.js?v=18"></script>
+  <script defer src="exit-guide.js?v=18"></script>
+  <script defer src="app.js?v=18"></script>
 </head>
 <body>
   <header class="topbar">
@@ -66,6 +66,7 @@
         </div>
       </section>
 
+      <div class="preview-story" id="preview-story">
       <section class="panel preview-panel" id="preview-panel" aria-labelledby="preview-title">
         <div class="panel-heading">
           <h2 id="preview-title" tabindex="-1">影厅预览</h2>
@@ -85,25 +86,14 @@
             <div class="view-error" id="view-error" role="status" data-i18n="viewError" hidden>当前浏览器无法渲染三维影厅。仍可使用俯视分析。</div>
             <div class="view-drag" id="view-drag"><span aria-hidden="true">⟷</span> 拖动环视</div>
             <button type="button" class="camera-button" id="camera-view" hidden>影厅总览</button>
+            <button type="button" class="camera-button fullscreen-toggle" id="fullscreen-view" hidden>全屏</button>
           </div>
           <div class="preview-footer">
             <div class="view-metrics" id="view-metrics" aria-live="polite"></div>
-            <div class="preview-actions">
-              <div id="row-navigation" class="row-navigation" role="group" aria-label="切换观看座位" data-i18n-label="rowNavigation">
-                <button type="button" class="quiet-button" id="seat-left" aria-keyshortcuts="Shift+ArrowLeft" data-i18n="seatLeft"><span aria-hidden="true">←</span> 左邻座</button>
-                <button type="button" class="quiet-button" id="row-forward" aria-keyshortcuts="ArrowUp" data-i18n="rowForward"><span aria-hidden="true">↑</span> 前一排</button>
-                <button type="button" class="quiet-button" id="row-back" aria-keyshortcuts="ArrowDown" data-i18n="rowBack"><span aria-hidden="true">↓</span> 后一排</button>
-                <button type="button" class="quiet-button" id="seat-right" aria-keyshortcuts="Shift+ArrowRight" data-i18n="seatRight"><span aria-hidden="true">→</span> 右邻座</button>
-              </div>
-              <button type="button" class="quiet-button" id="select-viewing">选此座</button>
-              <button type="button" class="quiet-button" id="level-view" data-i18n="levelView">平视</button>
-              <button type="button" class="quiet-button" id="reset-view" data-i18n="resetView">回正视角</button>
-              <button type="button" class="quiet-button" id="lighting-mode" aria-pressed="false" data-i18n="screeningMode">放映灯光</button>
-              <button type="button" class="quiet-button" id="fullscreen-view" hidden>全屏</button>
-            </div>
           </div>
         </div>
       </section>
+      </div>
       <section class="panel analysis-panel" id="analysis-panel" aria-labelledby="analysis-title">
         <div class="panel-heading">
           <h2 id="analysis-title" tabindex="-1" data-i18n="analysisTitle">俯视与视线分析</h2>
@@ -158,6 +148,22 @@
         <p id="selection-status" role="status">最多可选 4 座</p>
       </div>
       <div class="seat-chips" id="seat-chips" aria-label="已选座位" data-i18n-label="selectedSeats"></div>
+      <button type="button" class="quiet-button" id="dock-expand" aria-expanded="false" aria-controls="seat-chips clear-selection" data-i18n="dockMore">更多</button>
+      <details class="dock-controls" id="preview-controls">
+        <summary data-i18n="viewControls">视角控制</summary>
+            <div class="preview-actions">
+              <div id="row-navigation" class="row-navigation" role="group" aria-label="切换观看座位" data-i18n-label="rowNavigation">
+                <button type="button" class="quiet-button" id="seat-left" aria-keyshortcuts="Shift+ArrowLeft" data-i18n="seatLeft"><span aria-hidden="true">←</span> 左邻座</button>
+                <button type="button" class="quiet-button" id="row-forward" aria-keyshortcuts="ArrowUp" data-i18n="rowForward"><span aria-hidden="true">↑</span> 前一排</button>
+                <button type="button" class="quiet-button" id="row-back" aria-keyshortcuts="ArrowDown" data-i18n="rowBack"><span aria-hidden="true">↓</span> 后一排</button>
+                <button type="button" class="quiet-button" id="seat-right" aria-keyshortcuts="Shift+ArrowRight" data-i18n="seatRight"><span aria-hidden="true">→</span> 右邻座</button>
+              </div>
+              <button type="button" class="quiet-button" id="select-viewing">选此座</button>
+              <button type="button" class="quiet-button" id="level-view" data-i18n="levelView">平视</button>
+              <button type="button" class="quiet-button" id="reset-view" data-i18n="resetView">回正视角</button>
+              <button type="button" class="quiet-button" id="lighting-mode" aria-pressed="false" data-i18n="screeningMode">放映灯光</button>
+            </div>
+      </details>
       <div class="selection-actions">
         <button type="button" class="quiet-button" id="recent-exit" aria-controls="exit-guide" data-i18n="recentExit" hidden>上次路线</button>
         <button type="button" class="quiet-button" id="clear-selection" data-i18n="clearSeats">清空</button>
