@@ -5,7 +5,7 @@
   const cases = Auditorium.halls.filter(hall => hall.basis === 'workbook');
   const sessions = new Map(Auditorium.halls.map(hall => [hall.id, {
     selected: new Set(hall.demo), viewing: hall.demo[0], zoom: 1,
-    overview: ['#overview', '#tiers'].includes(location.hash), side: location.hash === '#tiers'
+    overview: !['#preview', '#analysis'].includes(location.hash), side: location.hash === '#tiers'
   }]));
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const parameters = new URLSearchParams(location.search);
@@ -32,14 +32,14 @@
   let panelEntrance;
   let navigationUntil = 0;
   let sceneVisible = false;
-  let manualCamera = false;
-  let scrollDistance = 0;
+  let manualCamera = true;
   let inspectFromAnalysis = false;
 
   const get = id => document.getElementById(id);
   const grid = get('seat-grid');
   const seatScroll = get('seat-scroll');
   const workspace = get('workspace');
+  const stage = get('immersive-stage');
   const mapPanel = get('map-panel');
   const mapTitle = get('map-title');
   const preview = get('preview-panel');
@@ -201,6 +201,7 @@
     }
     grid.style.setProperty('--seat-columns', `var(--row-label-width) repeat(${hall.columns}, minmax(var(--seat-min), 1fr)) var(--row-label-width)`);
     grid.style.setProperty('--columns', hall.columns);
+    grid.style.setProperty('--rows', hall.rows.length);
     grid.style.setProperty('--map-spacing', `calc(2 * var(--row-label-width) + ${hall.columns + 1} * var(--seat-gap))`);
     grid.replaceChildren(rows);
     localizeSeatMap();
@@ -326,7 +327,7 @@
       source: { ...pose },
       target: next,
       start: performance.now(),
-      duration: changingHeight ? Math.min(1550, 1120 + distance * 18) : Math.min(840, 390 + distance * 27),
+      duration: changingHeight ? Math.min(2100, 1650 + distance * 18) : Math.min(840, 390 + distance * 27),
       controls: changingHeight ? flightControls(pose, next) : null,
       lift: changingHeight ? 0 : Math.min(0.38, distance * 0.09)
     };
@@ -368,29 +369,7 @@
   }
 
   function resizeStory() {
-    scrollDistance = reduceMotion.matches || !renderer ? 0 : Math.min(760, innerHeight * 0.9);
-    previewStory.style.setProperty('--story-height', (preview.offsetHeight + scrollDistance) + 'px');
-  }
-
-  function updateScrollCamera() {
-    if (manualCamera || reduceMotion.matches || !scrollDistance || !session.viewing || document.fullscreenElement) return;
-    const offset = parseFloat(getComputedStyle(workspace.parentElement).getPropertyValue('--nav-offset'));
-    const progress = Math.max(0, Math.min(1, (offset - previewStory.getBoundingClientRect().top) / scrollDistance));
-    const eased = progress * progress * (3 - 2 * progress);
-    const previousOverview = session.overview;
-    session.overview = true;
-    session.side = false;
-    const source = cameraPose();
-    session.overview = false;
-    const target = cameraPose();
-    pose = interpolateCamera(source, target, eased, flightControls(source, target));
-    basePose = target;
-    yawAim = pose.yaw;
-    pitchAim = pose.pitch;
-    zoomAim = pose.zoom;
-    travel = undefined;
-    session.overview = progress < 0.995;
-    if (previousOverview !== session.overview) render();
+    previewStory.style.removeProperty('--story-height');
   }
 
   function changeHall(option, updateLocation = true) {
@@ -408,6 +387,8 @@
       history.replaceState(history.state, '', url);
     }
     session = sessions.get(hall.id);
+    if (mode === 'map') session.overview = true;
+    get('cinema-directory').open = false;
     changeView(session.viewing, false);
     for (const button of chipButtons.values()) button.remove();
     chipButtons.clear();
@@ -575,9 +556,12 @@
     mode = 'map';
     view = '3d';
     travel = undefined;
+    session.overview = true;
+    session.side = false;
+    moveCamera(false);
     if (record) rememberPage('#seats');
     render();
-    reveal(mapPanel, mapTitle, entering);
+    reveal(stage, mapTitle, entering);
   }
 
   function leavePreview() {
@@ -611,14 +595,14 @@
     session.viewing ??= Array.from(session.selected).at(-1);
     mode = 'preview';
     view = '3d';
-    previewIntro = false;
-    manualCamera = atSeat || Boolean(overview);
+    previewIntro = !atSeat && !overview && Boolean(session.viewing) && Boolean(renderer) && !reduceMotion.matches;
+    manualCamera = true;
     session.overview = Boolean(overview) || !session.viewing || previewIntro;
     session.side = overview === '#tiers';
     if (record) rememberPage('#preview');
     moveCamera(false);
     render();
-    reveal(preview, renderer ? canvas : previewTitle, entering);
+    reveal(stage, renderer ? canvas : previewTitle, false);
   }
 
   function drawExitRoute() {
@@ -662,6 +646,10 @@
     const showingRoute = mode === 'exit';
     const focusedPreview = previewing && view === '3d';
     const analyzing = previewing && view === 'analysis';
+    if (mode === 'map' || focusedPreview) stage.dataset.mode = mode === 'map' ? 'map' : 'preview';
+    mapPanel.inert = stage.dataset.mode !== 'map';
+    mapPanel.setAttribute('aria-hidden', String(mapPanel.inert));
+    perspective.inert = stage.dataset.mode === 'map';
     dock.dataset.context = focusedPreview ? 'preview' : showingRoute ? 'route' : analyzing ? 'analysis' : 'map';
     previewControls.hidden = !focusedPreview || !renderer || document.fullscreenElement;
     if (!focusedPreview) previewControls.open = false;
@@ -714,7 +702,7 @@
     bookSeats.disabled = !session.selected.size;
     recentExit.hidden = !session.confirmation;
     previewSelection.disabled = returningToMap;
-    previewSelection.textContent = t('preview');
+    previewSelection.textContent = t('navPreview');
     selectViewing.hidden = !seat || !renderer || session.overview;
     selectViewing.textContent = t(session.selected.has(session.viewing) ? 'deselectSeat' : 'selectSeat');
     viewport.classList.toggle('empty', !seat && !session.overview);
@@ -726,7 +714,7 @@
     seatLeft.disabled = !neighborSeat(seat, -1);
     seatRight.disabled = !neighborSeat(seat, 1);
     lightingMode.hidden = !renderer;
-    lightingMode.setAttribute('aria-pressed', screening);
+    updateLightingButton();
     updateFullscreen();
     get('view-empty').hidden = Boolean(seat) || session.overview || !renderer;
     get('view-drag').hidden = !renderer || (!seat && !session.overview);
@@ -784,7 +772,6 @@
     AnalysisView.profile(profile, hall, seat, seat && Auditorium.sightline(hall, seat));
     if (session.confirmation) drawExitRoute();
     if (!renderer || !sceneVisible) return;
-    updateScrollCamera();
     const elapsed = Math.min(64, now - (lastDraw ?? now - 16));
     lastDraw = now;
     if (travel) {
@@ -801,7 +788,7 @@
     const aiming = !reduceMotion.matches && Math.max(Math.abs(pose.yaw - yawAim),
       Math.abs(pose.pitch - pitchAim), Math.abs(pose.zoom - zoomAim)) > 0.001;
     if (!travel && (manualCamera || reduceMotion.matches)) {
-      const blend = aiming ? 1 - Math.exp(-elapsed / 29) : 1;
+      const blend = aiming ? 1 - Math.exp(-elapsed / 65) : 1;
       pose.yaw += (yawAim - pose.yaw) * blend;
       pose.pitch += (pitchAim - pose.pitch) * blend;
       pose.zoom += (zoomAim - pose.zoom) * blend;
@@ -837,7 +824,7 @@
     scheduleDraw();
   }
 
-  seatingEntry.addEventListener('click', () => showMap());
+  seatingEntry.addEventListener('click', leavePreview);
   dockExpand.addEventListener('click', () => {
     const expanded = dockExpand.getAttribute('aria-expanded') !== 'true';
     dockExpand.setAttribute('aria-expanded', expanded);
@@ -864,9 +851,11 @@
     }
   });
   analysisEntry.addEventListener('click', () => showAnalysis());
+  get('analysis-door').addEventListener('click', () => showAnalysis());
   analysisSeatPicker.addEventListener('click', () => {
+    showMap();
     inspectFromAnalysis = true;
-    reveal(mapPanel, seatButtons.get(session.viewing) ?? mapTitle);
+    reveal(stage, seatButtons.get(session.viewing) ?? mapTitle);
   });
   pairedView.addEventListener('click', () => showAnalysis());
   get('analysis-preview').addEventListener('click', () => enterPreview(true));
@@ -879,8 +868,8 @@
     changeView(undefined, false);
     announce();
     render();
-    if (mapPanel.hidden) canvas.focus({ preventScroll: true });
-    else seatButtons.get(hall.demo[0]).focus();
+    if (mode !== 'map') canvas.focus({ preventScroll: true });
+    else seatButtons.get(hall.demo[0]).focus({ preventScroll: true });
   });
   selectViewing.addEventListener('click', () => {
     if (session.viewing) toggleSeat(session.viewing, false);
@@ -934,9 +923,15 @@
   for (const [button, offset] of [[seatLeft, -1], [seatRight, 1]]) {
     button.addEventListener('click', () => moveAcrossRow(offset));
   }
+  function updateLightingButton() {
+    lightingMode.setAttribute('aria-checked', String(!screening));
+    lightingMode.setAttribute('aria-label', t('hallLights'));
+    lightingMode.textContent = t(screening ? 'lightsOff' : 'lightsOn');
+    lightingMode.title = t(screening ? 'turnLightsOn' : 'turnLightsOff');
+  }
   lightingMode.addEventListener('click', () => {
     screening = !screening;
-    lightingMode.setAttribute('aria-pressed', screening);
+    updateLightingButton();
     scheduleDraw();
   });
   fullscreen.addEventListener('click', async () => {
@@ -1065,32 +1060,30 @@
     scheduleDraw();
   });
   for (const element of [preview, viewport, plan, profile, seatScroll, grid]) resize.observe(element);
-  const chapters = [mapPanel, preview, analysisPanel, exitPanel];
+  const chapters = [stage, analysisPanel, exitPanel];
   let scrollFrame;
   function followScroll() {
     scrollFrame = undefined;
-    if (!manualCamera && sceneVisible) scheduleDraw();
     if (performance.now() < navigationUntil || document.fullscreenElement) return;
-    const active = chapters.findLast(panel => !panel.hidden && panel.getBoundingClientRect().top < innerHeight * 0.48) ?? mapPanel;
-    const nextMode = active === mapPanel ? 'map' : active === exitPanel ? 'exit' : 'preview';
+    const active = chapters.findLast(panel => !panel.hidden && panel.getBoundingClientRect().top < innerHeight * 0.48) ?? stage;
+    const nextMode = active === stage && stage.dataset.mode === 'map' ? 'map' : active === exitPanel ? 'exit' : 'preview';
     const nextView = active === analysisPanel ? 'analysis' : '3d';
     if (mode === nextMode && view === nextView) return;
     mode = nextMode;
     view = nextView;
-    const hash = active === mapPanel ? '#seats' : active === preview ? '#preview' : active === analysisPanel ? '#analysis' : '#exit';
+    const hash = active === stage ? (nextMode === 'map' ? '#seats' : '#preview') : active === analysisPanel ? '#analysis' : '#exit';
     const url = new URL(location.href);
     url.hash = hash;
     history.replaceState(history.state, '', url);
     render();
   }
   window.addEventListener('scroll', () => {
-    if (performance.now() >= navigationUntil && !document.fullscreenElement) manualCamera = false;
     if (!scrollFrame) scrollFrame = requestAnimationFrame(followScroll);
   }, { passive: true });
   const chapterObserver = new IntersectionObserver(entries => {
     for (const entry of entries) {
       entry.target.classList.toggle('chapter-visible', entry.isIntersecting);
-      if (entry.target !== preview) continue;
+      if (entry.target !== stage) continue;
       sceneVisible = entry.isIntersecting;
       if (sceneVisible) scheduleDraw();
     }

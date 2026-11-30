@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#101411">
   <meta name="description" content="影院选座与三维座位视角的交互原型。" data-i18n-content="description">
   <title>映前 · 影院选座</title>
-  <link rel="stylesheet" href="styles.css?v=18">
-  <script defer src="i18n.js?v=18"></script>
-  <script defer src="hall-data.js?v=18"></script>
-  <script defer src="auditorium.js?v=19"></script>
-  <script defer src="analysis-view.js?v=18"></script>
-  <script defer src="exit-guide.js?v=18"></script>
-  <script defer src="app.js?v=18"></script>
+  <link rel="stylesheet" href="styles.css?v=20">
+  <script defer src="i18n.js?v=20"></script>
+  <script defer src="hall-data.js?v=20"></script>
+  <script defer src="auditorium.js?v=20"></script>
+  <script defer src="analysis-view.js?v=20"></script>
+  <script defer src="exit-guide.js?v=20"></script>
+  <script defer src="app.js?v=20"></script>
 </head>
 <body>
   <header class="topbar">
@@ -34,18 +34,22 @@
     <div class="page-heading">
       <div>
         <div class="showtime"><span class="hall" id="hall-tag"></span><span id="cinema-name"></span></div>
-        <h1 data-i18n="heading">影院选座</h1>
+        <h1 class="sr-only" data-i18n="heading">影院选座</h1>
       </div>
       <div class="controls">
+        <details class="cinema-directory" id="cinema-directory">
+        <summary data-i18n="changeCinema">切换影院</summary>
         <div class="cinema-picker" role="group" aria-label="影院目录" data-i18n-label="directory">
           <label data-i18n="region">地区 <select id="region-picker"></select></label>
           <label data-i18n="city">城市 <select id="city-picker"></select></label>
           <label data-i18n="cinema">影院 <select id="cinema-picker"></select></label>
         </div>
+        </details>
       </div>
     </div>
 
     <div class="workspace" id="workspace">
+      <div class="immersive-stage" id="immersive-stage" data-mode="map">
       <section class="panel map-panel" id="map-panel" aria-labelledby="map-title">
         <div class="panel-heading">
           <h2 id="map-title" tabindex="-1" data-i18n="seatMap">座位图</h2>
@@ -72,7 +76,7 @@
           <h2 id="preview-title" tabindex="-1">影厅预览</h2>
           <div class="preview-heading-actions">
             <span class="panel-meta" id="preview-meta"></span>
-            <button type="button" class="quiet-button" id="paired-view">分析此座</button>
+            <button type="button" class="quiet-button" id="paired-view" tabindex="-1">分析此座</button>
           </div>
         </div>
         <div id="perspective-view" class="perspective-view">
@@ -86,14 +90,16 @@
             <div class="view-error" id="view-error" role="status" data-i18n="viewError" hidden>当前浏览器无法渲染三维影厅。仍可使用俯视分析。</div>
             <div class="view-drag" id="view-drag"><span aria-hidden="true">⟷</span> 拖动环视</div>
             <button type="button" class="camera-button" id="camera-view" hidden>影厅总览</button>
-            <button type="button" class="camera-button fullscreen-toggle" id="fullscreen-view" hidden>全屏</button>
-          </div>
-          <div class="preview-footer">
-            <div class="view-metrics" id="view-metrics" aria-live="polite"></div>
+            <div class="viewport-toolbar">
+              <button type="button" class="camera-button" id="lighting-mode" role="switch" aria-checked="true" aria-label="影厅灯光">灯光 · 亮</button>
+              <button type="button" class="camera-button fullscreen-toggle" id="fullscreen-view" hidden>全屏</button>
+            </div>
           </div>
         </div>
       </section>
       </div>
+      </div>
+      <button type="button" class="analysis-door" id="analysis-door" data-i18n="exploreAnalysis">向下探索 · 俯视与视线分析</button>
       <section class="panel analysis-panel" id="analysis-panel" aria-labelledby="analysis-title">
         <div class="panel-heading">
           <h2 id="analysis-title" tabindex="-1" data-i18n="analysisTitle">俯视与视线分析</h2>
@@ -124,6 +130,10 @@
               <span data-i18n="subtitle"><i class="subtitle-key"></i>字幕</span>
             </div>
           </section>
+          <details class="analysis-parameters">
+          <summary data-i18n="analysisParameters">视角数据与模型参数</summary>
+          <div class="parameter-body">
+          <div class="view-metrics" id="view-metrics" aria-live="polite"></div>
           <dl id="analysis-metrics" class="analysis-metrics" aria-live="polite"></dl>
           <div class="rise-controls">
             <label for="rise-margin" data-i18n="riseMargin">起坡余量 C′</label>
@@ -137,6 +147,8 @@
             <span id="rise-range" aria-live="polite"></span>
           </div>
           <div class="height-key" id="height-key"><span data-i18n="mapElevation">座位图地面标高</span><span data-i18n="frontElevation">首排 0 m</span><i aria-hidden="true"></i><span id="last-row-height"></span></div>
+          </div>
+          </details>
           <p class="chart-note" id="chart-note">角度按重建几何估算。仰角为负值时，目标低于座位眼高。</p>
         </div>
       </section>
@@ -161,7 +173,6 @@
               <button type="button" class="quiet-button" id="select-viewing">选此座</button>
               <button type="button" class="quiet-button" id="level-view" data-i18n="levelView">平视</button>
               <button type="button" class="quiet-button" id="reset-view" data-i18n="resetView">回正视角</button>
-              <button type="button" class="quiet-button" id="lighting-mode" aria-pressed="false" data-i18n="screeningMode">放映灯光</button>
             </div>
       </details>
       <div class="selection-actions">

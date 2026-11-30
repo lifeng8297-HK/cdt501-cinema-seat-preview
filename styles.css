@@ -426,3 +426,113 @@ button { touch-action: manipulation; }
   .selection { bottom: 5px; }
   .workspace + .selection #preview-selection { display: none; }
 }
+
+/* The first screen is one continuous seat-to-auditorium experience. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+main.shell { width: min(100% - 32px, 1440px); padding-top: 16px; --nav-offset: 86px; }
+.page-heading { align-items: center; padding-inline: 8px; margin-bottom: 14px; }
+.showtime { font-size: 13px; }
+.cinema-directory { position: relative; z-index: 7; }
+.cinema-directory summary { color: var(--muted); cursor: pointer; font-size: 13px; white-space: nowrap; padding: 8px; }
+.cinema-directory .cinema-picker { position: absolute; right: 0; top: calc(100% + 8px); width: min(580px, calc(100vw - 40px)); padding: 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); box-shadow: 0 12px 40px #0008; }
+.workspace { gap: 0; }
+.immersive-stage { --seat-gap: 3px; position: relative; width: 100%; height: max(520px, calc(100svh - 215px)); isolation: isolate; scroll-margin-top: var(--nav-offset); }
+.immersive-stage .preview-story { position: absolute; inset: 0; width: 100%; height: 100%; }
+.immersive-stage .preview-panel { position: relative; top: auto; height: 100%; min-height: 0; padding: 0; border: 0; background: transparent; }
+.immersive-stage .preview-panel > .panel-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.immersive-stage .perspective-view { height: 100%; }
+.immersive-stage .viewport { min-height: 0; max-height: none; height: 100%; aspect-ratio: auto; border-radius: 16px; }
+.immersive-stage .map-panel { position: absolute; z-index: 2; left: 50%; top: 50%; width: min(800px, calc(100% - 60px)); max-height: calc(100% - 44px); min-height: 0; padding: 20px 28px 16px; transform: translate(-50%, -50%); background: #1a211bf2; box-shadow: 0 24px 80px #0006; backdrop-filter: blur(16px); transition: opacity 420ms ease, translate 550ms cubic-bezier(.2,.72,.25,1), visibility 420ms; }
+.immersive-stage .map-panel h2 { font-size: 18px; letter-spacing: 0; }
+.immersive-stage .map-panel .panel-heading { margin-bottom: 5px; }
+.immersive-stage .map { min-height: 0; padding-block: 0 8px; }
+.immersive-stage .seat-scroll { max-height: max(240px, calc(100svh - 390px)); }
+.immersive-stage .seat-grid { --seat-size: clamp(16px, calc((100svh - 405px) / var(--rows) - 3px), 19px); --seat-min: var(--seat-size); --seat-max: var(--seat-size); gap: 3px; }
+.immersive-stage .seat { font-size: 9px; border-radius: 4px 4px 5px 5px; }
+.immersive-stage .legend { margin-top: 4px; padding-top: 8px; font-size: 12px; }
+.immersive-stage[data-mode="preview"] .map-panel { opacity: 0; translate: 0 18px; visibility: hidden; pointer-events: none; }
+.immersive-stage[data-mode="map"] .perspective-view { pointer-events: none; }
+.immersive-stage[data-mode="map"] .viewport > :not(canvas):not(.view-vignette):not(.view-error) { visibility: hidden; }
+.immersive-stage[data-mode="map"] canvas { opacity: .48; filter: blur(2px); transition: opacity 600ms, filter 600ms; }
+.immersive-stage[data-mode="preview"] canvas { opacity: 1; filter: none; transition: opacity 600ms, filter 600ms; }
+.immersive-stage .view-vignette { box-shadow: inset 0 0 100px 20px #05060880; }
+.view-drag { border: 0; background: #10141170; opacity: .7; font-size: 12px; }
+.view-seat { border: 0; background: #10141185; }
+.immersive-stage .fullscreen-toggle { inset: 12px 12px auto auto; transform: none; }
+.immersive-stage .side-camera { top: 54px; }
+.viewport-toolbar { position: absolute; top: 12px; right: 12px; display: flex; gap: 7px; }
+.viewport-toolbar .camera-button { position: static; transform: none; max-width: none; }
+.viewport-toolbar #lighting-mode[aria-checked="false"] { border-color: #dafaad65; color: var(--accent); }
+.analysis-door { display: block; margin: 20px auto 0; padding: 12px 18px; border: 0; background: transparent; color: var(--muted); font-size: 13px; cursor: pointer; }
+.analysis-door:hover { color: var(--accent); }
+#analysis-panel { margin-top: clamp(85px, 15vh, 160px); border: 0; background: transparent; }
+.analysis-parameters { grid-column: 1 / -1; border-top: 1px solid var(--border); margin-top: 12px; }
+.analysis-parameters summary { cursor: pointer; padding: 18px 0; color: var(--muted); font-size: 14px; }
+.parameter-body { display: grid; gap: 16px; padding-bottom: 16px; }
+.parameter-body .height-key, .parameter-body .rise-controls { margin: 0; }
+.exit-heading { flex-wrap: wrap; }
+#seat-selection[data-context="map"] #preview-selection { display: inline-flex; }
+.selection[data-context="preview"] #preview-selection, .selection[data-context="analysis"] #preview-selection { display: none; }
+.selection:not(.expanded) #recent-exit { display: none; }
+.selection { background: #1a211beF; backdrop-filter: blur(18px); border-color: #465142; box-shadow: 0 12px 40px #0007; }
+@media (max-width: 600px) {
+  main.shell { width: calc(100% - 20px); --nav-offset: 123px; padding-top: 10px; }
+  .page-heading { gap: 4px; flex-direction: row; margin-bottom: 10px; }
+  .page-heading > div:first-child { min-width: 0; }
+  #cinema-name { max-width: 55vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .showtime { gap: 4px; font-size: 11px; }
+  .showtime .hall { font-size: 10px; }
+  .cinema-directory summary { padding: 7px 2px; font-size: 12px; }
+  .immersive-stage { height: max(440px, calc(100svh - 235px)); }
+  .immersive-stage .map-panel { width: calc(100% - 20px); max-height: calc(100% - 20px); padding: 14px 9px; }
+  .immersive-stage .seat-scroll { max-height: min(38svh, 320px); }
+  .immersive-stage .map-panel h2 { font-size: 16px; }
+  .immersive-stage .viewport { border-radius: 12px; }
+  .selection .selection-actions { margin-left: auto; }
+  #seat-selection[data-context="map"] #preview-selection { display: inline-flex; }
+  .selection:not(.expanded) #dock-expand { font-size: 11px; }
+  .analysis-door { margin-top: 8px; font-size: 12px; }
+  .chart canvas { height: 230px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .immersive-stage .map-panel, .immersive-stage canvas { transition: none !important; }
+}
+
+/* Glass controls stay within the existing forest-green palette. */
+.quiet-button, .camera-button, .dock-controls summary, .cinema-directory summary, .book-button {
+  border-radius: 999px;
+  border: 1px solid #d9efcf33;
+  background: linear-gradient(165deg, #e5f5d919 0%, #d5edc505 42%, #e0f4cf0b 100%), #1a251c88;
+  box-shadow: inset 0 1px 0 #f1ffe42e, inset 0 -1px 0 #ffffff08, 0 3px 10px #0002;
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  color: #e4eddf;
+}
+.quiet-button:hover:not(:disabled), .camera-button:hover:not(:disabled), .dock-controls summary:hover, .cinema-directory summary:hover {
+  background: linear-gradient(165deg, #f1ffe72c, #d5edc509 55%, #e0f4cf16), #2a3929ad;
+  border-color: #e1f7d45c;
+  box-shadow: inset 0 1px 0 #f1ffe44a, inset 0 -1px 0 #ffffff0d, 0 5px 16px #0003;
+}
+.book-button {
+  color: #172315;
+  background: linear-gradient(155deg, #f0ffdd99, #dafaad33 52%, #c2e99444), #dafaadce;
+  border-color: #ecffceaf;
+  box-shadow: inset 0 1px 0 #ffffffa3, inset 0 -1px 0 #6e97403b, 0 3px 14px #c3ed8a12;
+}
+.book-button:hover:not(:disabled) { background: linear-gradient(155deg, #ffffffa0, #edffd350), #e2ffbfeb; }
+.quiet-button[aria-pressed="true"] { background: linear-gradient(155deg, #dafaad30, #dafaad08), #34452db3; border-color: #dafaad61; }
+.cinema-directory summary { list-style: none; padding: 8px 13px; }
+.cinema-directory summary::-webkit-details-marker { display: none; }
+.view-navigation { border-radius: 999px; border-color: #d9efcf29; background: linear-gradient(165deg, #d9efd50e, #ffffff03), #1a231ba8; box-shadow: inset 0 1px 0 #f1ffe418, 0 5px 20px #0002; backdrop-filter: blur(20px) saturate(130%); }
+.view-navigation button, .view-navigation::before { border-radius: 999px; }
+.view-navigation { --active-border: #dafaad4d; --active-background: #8cad6552; }
+.view-navigation button[aria-current="page"] { box-shadow: inset 0 1px 0 #f1ffe426; }
+.selection { border-radius: 24px; border-color: #d9efcf2b; background: linear-gradient(160deg, #d9efd50d, #ffffff02), #1a211bcf; box-shadow: inset 0 1px 0 #f1ffe41a, 0 12px 40px #0007; }
+@media (prefers-reduced-motion: no-preference) {
+  .quiet-button, .camera-button, .book-button, .dock-controls summary, .cinema-directory summary { transition: background 220ms ease, border-color 220ms ease, box-shadow 220ms ease, transform 180ms cubic-bezier(.2,.72,.25,1); }
+  .camera-button:active:not(:disabled), .dock-controls summary:active, .cinema-directory summary:active { transform: scale(.96); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .quiet-button, .camera-button, .dock-controls summary, .cinema-directory summary, .selection, .view-navigation { background: #202c21; backdrop-filter: none; }
+  .book-button { background: var(--accent); backdrop-filter: none; }
+}
