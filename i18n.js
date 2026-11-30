@@ -11,8 +11,12 @@ const CinemaLanguage = (() => {
     city: ['城市', 'City'],
     cinema: ['影院', 'Cinema'],
     cinemaViews: ['影院页面', 'Cinema views'],
+    navSeatMap: ['选座', 'Seat map'],
+    navPreview: ['3D 预览', '3D preview'],
+    navAnalysis: ['视角分析', 'Sightlines'],
+    changeAnalysisSeat: ['换座', 'Change seat'],
+    recentExit: ['上次路线', 'Last route'],
     regionOption: ['{0} · {1} 家', '{0} · {1}'],
-    chooseSeats: ['选座', 'Choose seats'],
     analysisTitle: ['俯视与视线分析', 'Sightline analysis'],
     sources: ['资料来源与估算 ', 'Sources and estimates '],
     seatLayout: ['座位布局', 'Seat layout'],
@@ -33,7 +37,7 @@ const CinemaLanguage = (() => {
     ],
     analysisHint: [
       '点任意座位查看分析。需要选座时，返回座位图。',
-      'Tap any seat to inspect its sightlines. Return to Choose seats to change your selection.'
+      'Tap a seat to inspect its sightlines. Use Seat map to change your selection.'
     ],
     seatLegend: ['座位图例', 'Seat map legend'],
     available: ['可预览', 'Available to preview'],

@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#101411">
   <meta name="description" content="影院选座与三维座位视角的交互原型。" data-i18n-content="description">
   <title>映前 · 影院选座</title>
-  <link rel="stylesheet" href="styles.css?v=14">
-  <script defer src="i18n.js?v=14"></script>
-  <script defer src="hall-data.js?v=14"></script>
-  <script defer src="auditorium.js?v=14"></script>
-  <script defer src="analysis-view.js?v=14"></script>
-  <script defer src="exit-guide.js?v=14"></script>
-  <script defer src="app.js?v=14"></script>
+  <link rel="stylesheet" href="styles.css?v=15">
+  <script defer src="i18n.js?v=15"></script>
+  <script defer src="hall-data.js?v=15"></script>
+  <script defer src="auditorium.js?v=15"></script>
+  <script defer src="analysis-view.js?v=15"></script>
+  <script defer src="exit-guide.js?v=15"></script>
+  <script defer src="app.js?v=15"></script>
 </head>
 <body>
   <header class="topbar">
@@ -37,35 +37,19 @@
           <label data-i18n="city">城市 <select id="city-picker"></select></label>
           <label data-i18n="cinema">影院 <select id="cinema-picker"></select></label>
         </div>
-        <div class="control-line">
-          <div class="mode-switch" role="group" aria-label="影院页面" data-i18n-label="cinemaViews">
-            <button type="button" id="seating-entry" data-i18n="chooseSeats">选座</button>
-            <button type="button" id="analysis-entry" aria-controls="analysis-view" data-i18n="analysisTitle">俯视与视线分析</button>
-          </div>
-        </div>
       </div>
     </div>
 
-    <details class="data-source">
-      <summary data-i18n="sources">资料来源与估算 <span id="source-status"></span></summary>
-      <div class="source-body">
-        <div class="source-layout" id="source-layout" role="group" aria-label="座位布局口径" data-i18n-label="seatLayout">
-          <span data-i18n="seatLayout">座位布局</span>
-          <div class="mode-switch">
-            <button type="button" data-basis="workbook" data-i18n="workbook">工作簿重建</button>
-            <button type="button" data-basis="ticket" data-i18n="ticket">票务存档</button>
-          </div>
-        </div>
-        <p><strong data-i18n="screen">银幕</strong> <span id="screen-source-note"></span> <a id="screen-source" target="_blank" rel="noopener noreferrer" data-i18n="sourceLink">查看出处</a></p>
-        <p><strong data-i18n="seatMap">座位图</strong> <span id="seat-source-note"></span> <a id="seat-source" target="_blank" rel="noopener noreferrer" data-i18n="sourceLink">查看出处</a></p>
-        <p><strong data-i18n="parameters">模型参数</strong> <span id="model-parameters"></span></p>
-      </div>
-    </details>
+    <nav class="view-navigation" id="view-navigation" aria-label="影院页面" data-i18n-label="cinemaViews">
+      <button type="button" id="seating-entry" aria-controls="map-panel" data-i18n="navSeatMap">选座</button>
+      <button type="button" id="preview-entry" aria-controls="perspective-view" data-i18n="navPreview">3D 预览</button>
+      <button type="button" id="analysis-entry" aria-controls="analysis-view" data-i18n="navAnalysis">视角分析</button>
+    </nav>
 
     <div class="workspace" id="workspace">
       <section class="panel map-panel" id="map-panel" aria-labelledby="map-title">
         <div class="panel-heading">
-          <h2 id="map-title" data-i18n="seatMap">座位图</h2>
+          <h2 id="map-title" tabindex="-1" data-i18n="seatMap">座位图</h2>
           <span class="panel-meta" id="map-meta"></span>
         </div>
         <div class="map" id="map" aria-label="影厅座位图">
@@ -88,6 +72,7 @@
           <h2 id="preview-title" tabindex="-1">影厅预览</h2>
           <div class="preview-heading-actions">
             <span class="panel-meta" id="preview-meta"></span>
+            <button type="button" class="quiet-button" id="analysis-seat-picker" aria-controls="map-panel" data-i18n="changeAnalysisSeat" hidden>换座</button>
             <button type="button" class="quiet-button" id="paired-view">分析此座</button>
           </div>
         </div>
@@ -167,6 +152,7 @@
       </div>
       <div class="seat-chips" id="seat-chips" aria-label="已选座位" data-i18n-label="selectedSeats"></div>
       <div class="selection-actions">
+        <button type="button" class="quiet-button" id="recent-exit" aria-controls="exit-guide" data-i18n="recentExit" hidden>上次路线</button>
         <button type="button" class="quiet-button" id="clear-selection" data-i18n="clearSeats">清空</button>
         <button type="button" class="quiet-button" id="preview-selection" aria-controls="perspective-view">预览视角</button>
         <button type="button" class="book-button" id="book-seats" data-i18n="confirmSeats">确认座位</button>
@@ -194,6 +180,22 @@
         </div>
       </div>
     </section>
+
+    <details class="data-source">
+      <summary data-i18n="sources">资料来源与估算 <span id="source-status"></span></summary>
+      <div class="source-body">
+        <div class="source-layout" id="source-layout" role="group" aria-label="座位布局口径" data-i18n-label="seatLayout">
+          <span data-i18n="seatLayout">座位布局</span>
+          <div class="mode-switch">
+            <button type="button" data-basis="workbook" data-i18n="workbook">工作簿重建</button>
+            <button type="button" data-basis="ticket" data-i18n="ticket">票务存档</button>
+          </div>
+        </div>
+        <p><strong data-i18n="screen">银幕</strong> <span id="screen-source-note"></span> <a id="screen-source" target="_blank" rel="noopener noreferrer" data-i18n="sourceLink">查看出处</a></p>
+        <p><strong data-i18n="seatMap">座位图</strong> <span id="seat-source-note"></span> <a id="seat-source" target="_blank" rel="noopener noreferrer" data-i18n="sourceLink">查看出处</a></p>
+        <p><strong data-i18n="parameters">模型参数</strong> <span id="model-parameters"></span></p>
+      </div>
+    </details>
 
     <dialog id="booking-dialog" aria-labelledby="booking-title">
       <form method="dialog">

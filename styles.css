@@ -33,19 +33,45 @@ button:focus-visible, canvas:focus-visible { outline: 2px solid #eaffcd; outline
 .brand-en { margin-left: 2px; }
 html:lang(en) .brand-en { display: none; }
 .prototype { text-align: right; }
-main { padding: 39px 0 34px; }
-.page-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 25px; }
+main { --nav-offset: 68px; padding: 32px 0 34px; }
+.page-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 19px; }
 .showtime { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: #c7d0c3; font-size: 14px; }
 .hall { padding: 4px 8px; border: 1px solid #465740; border-radius: 5px; color: #d7ecc6; font-size: 12px; }
 h1 { margin: 10px 0 0; font-size: clamp(36px, 5vw, 56px); line-height: 1.15; letter-spacing: -.055em; font-weight: 750; }
-.controls { display: grid; justify-items: end; gap: 7px; min-width: 0; }
-.control-line { display: flex; align-items: center; gap: 9px; }
-.control-line > span { color: var(--muted); font-size: 13px; }
+.controls { min-width: 0; }
+.view-navigation {
+  position: sticky;
+  z-index: 5;
+  top: 7px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  width: min(100%, 690px);
+  margin: 0 auto 14px;
+  padding: 4px;
+  border: 1px solid #3e4a3d;
+  border-radius: 12px;
+  background: #1a231b;
+  box-shadow: 0 6px 18px #10141180;
+}
+.view-navigation button {
+  min-height: 41px;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: #c9d4c6;
+  font-size: 14px;
+  font-weight: 600;
+}
+.view-navigation button:hover { background: #29382a; color: var(--ink); }
+.view-navigation button[aria-current="page"] { border-color: #556c48; background: #34482f; color: var(--accent); }
+#map-panel, #preview-panel, #exit-guide { scroll-margin-top: var(--nav-offset); }
 .mode-switch { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: 10px; background: #171d17; }
 .mode-switch button { border: 0; border-radius: 6px; background: transparent; color: var(--muted); padding: 8px 13px; font-size: 14px; white-space: nowrap; }
 .mode-switch button[aria-pressed="true"] { color: var(--ink); background: #364332; }
 .mode-switch button:hover { color: var(--ink); }
-.data-source { margin: -8px 0 16px; border: 1px solid var(--border); border-radius: 9px; background: #19221a; }
+.data-source { width: min(100%, 870px); margin: 18px auto 0; border: 1px solid var(--border); border-radius: 9px; background: #19221a; }
 .data-source summary { padding: 8px 12px; cursor: pointer; color: #e1ecdc; font-size: 13px; }
 .data-source summary span { margin-left: 9px; color: var(--muted); }
 .source-body { padding: 0 13px 7px; color: #b9c9b9; font-size: 13px; line-height: 1.55; }
@@ -206,10 +232,12 @@ button.seat-chip:hover { border-color: var(--accent); }
 }
 @media (max-width: 1040px) {
   .workspace.wide-map:not(.map-only) { grid-template-columns: minmax(0, 1fr); }
+  .workspace.wide-map.show-elevations .preview-panel { grid-row: 1; }
   .wide-map .viewport { min-height: 0; aspect-ratio: 19 / 10; }
 }
 @media (max-width: 880px) {
   .workspace:not(.map-only) { grid-template-columns: minmax(0, 1fr); }
+  .workspace.show-elevations .preview-panel { grid-row: 1; }
   .panel { min-height: auto; }
   .map { padding-block: 10px 20px; }
   .viewport, .wide-map .viewport { min-height: 0; aspect-ratio: 16 / 10; }
@@ -223,12 +251,12 @@ button.seat-chip:hover { border-color: var(--accent); }
   .topbar-inner { min-height: 56px; }
   .brand-en, .topbar-actions .prototype { display: none; }
   .brand { font-size: 18px; }
-  main { padding-top: 24px; }
-  .page-heading { flex-direction: column; align-items: start; gap: 16px; margin-bottom: 17px; }
-  .controls { justify-items: start; }
-  #hall-switch { gap: 1px; }
-  #hall-switch button { padding-inline: 6px; font-size: 12px; }
-  .data-source { margin-top: 0; }
+  main { padding-top: 17px; }
+  .page-heading { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 13px; }
+  .page-heading h1 { margin-top: 5px; font-size: 29px; }
+  .showtime { gap: 5px 8px; font-size: 12px; }
+  .view-navigation { top: 4px; margin-bottom: 10px; }
+  .view-navigation button { min-height: 37px; padding-inline: 5px; font-size: 13px; white-space: nowrap; }
   .data-source summary { font-size: 12px; }
   .data-source summary span { margin-left: 5px; }
   .panel { padding: 14px 9px; }
@@ -238,11 +266,24 @@ button.seat-chip:hover { border-color: var(--accent); }
   .seat { border-radius: 4px 4px 5px 5px; font-size: 9px; }
   .seat-grid { gap: 6px; }
   .seat-scroll { max-height: 318px; }
-  .selection { padding: 13px; gap: 9px; flex-wrap: wrap; }
-  .selection-info { flex: 1 1 50%; }
-  .seat-chips { flex: 1 1 100%; }
-  .selection > .selection-actions { width: 100%; }
-  .selection-actions button { min-height: 36px; }
+  .selection {
+    position: sticky;
+    z-index: 3;
+    bottom: max(5px, env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 8px;
+    margin-top: 11px;
+    padding: 8px 10px;
+    box-shadow: 0 -5px 16px #10141180;
+  }
+  .selection-info { min-width: 0; }
+  .selection h2 { font-size: 13px; }
+  #selection-status { margin-top: 2px; font-size: 10px; }
+  .seat-chips { min-width: 0; justify-content: flex-end; gap: 4px; }
+  .selection > .selection-actions { grid-column: 1 / -1; gap: 5px; }
+  .selection-actions button { min-height: 35px; padding-inline: 8px; font-size: 12px; }
+  .workspace:not(.map-only) + .selection #preview-selection { display: none; }
   .viewport, .wide-map .viewport { min-height: 200px; aspect-ratio: 5 / 4; }
   html:lang(en) .view-drag, html:lang(en) .view-seat { max-width: 45%; font-size: 11px; }
   html:lang(en) .camera-button { max-width: 48%; font-size: 11px; }
@@ -259,4 +300,9 @@ button.seat-chip:hover { border-color: var(--accent); }
   .cinema-picker { max-width: 100%; grid-template-columns: 1fr 1fr; }
   .cinema-picker label:last-child { grid-column: 1 / -1; }
   .cinema-picker select { width: 100%; max-width: none; }
+}
+@media (max-width: 540px) {
+  .cinema-picker { grid-template-columns: minmax(0, 1fr) minmax(0, .75fr) minmax(0, 1.4fr); gap: 5px; }
+  .cinema-picker label:last-child { grid-column: auto; }
+  .cinema-picker select { padding-inline: 4px; font-size: 11px; }
 }

@@ -28,7 +28,6 @@
   let previewIntro = false;
   let previewTimer;
   let returningToMap = false;
-  let confirmedSeats;
   let selectionNotice = false;
 
   const get = id => document.getElementById(id);
@@ -36,7 +35,9 @@
   const seatScroll = get('seat-scroll');
   const workspace = get('workspace');
   const mapPanel = get('map-panel');
+  const mapTitle = get('map-title');
   const preview = get('preview-panel');
+  const previewTitle = get('preview-title');
   const perspective = get('perspective-view');
   const canvas = get('auditorium');
   const viewport = get('viewport');
@@ -61,7 +62,9 @@
   const clear = get('clear-selection');
   const error = get('view-error');
   const seatingEntry = get('seating-entry');
+  const previewEntry = get('preview-entry');
   const analysisEntry = get('analysis-entry');
+  const analysisSeatPicker = get('analysis-seat-picker');
   const previewSelection = get('preview-selection');
   const pairedView = get('paired-view');
   const selectViewing = get('select-viewing');
@@ -70,6 +73,7 @@
   const exitPanel = get('exit-guide');
   const exitMap = get('exit-map');
   const exitSeat = get('exit-seat');
+  const recentExit = get('recent-exit');
   const basisButtons = Array.from(document.querySelectorAll('[data-basis]'));
   const regionPicker = get('region-picker');
   const cityPicker = get('city-picker');
@@ -169,8 +173,10 @@
         button.textContent = seat.number;
         button.style.gridColumn = seat.slot + 1;
         button.addEventListener('click', () => {
-          if (mode === 'preview' && view === 'analysis') inspectSeat(seat);
-          else toggleSeat(seat.id);
+          if (mode === 'preview' && view === 'analysis') {
+            inspectSeat(seat);
+            if (preview.getBoundingClientRect().top < mapPanel.getBoundingClientRect().top) reveal(preview, previewTitle);
+          } else toggleSeat(seat.id);
         });
         seatButtons.set(seat.id, button);
         line.append(button);
@@ -320,12 +326,20 @@
     return descending ? [cruise, approach] : [approach, cruise];
   }
 
-  function changeHall(option) {
+  function changeHall(option, updateLocation = true) {
     if (hall === option) return;
     stopPreviewFlow();
     const changingCinema = hall.caseId !== option.caseId;
+    const changingProfile = hall.id !== option.id;
     hall = option;
     if (changingCinema) syncCinemaPickers();
+    if (changingProfile && updateLocation) {
+      const url = new URL(location.href);
+      url.searchParams.set('cinema', hall.caseId);
+      if (hall.basis === 'ticket') url.searchParams.set('layout', hall.basis);
+      else url.searchParams.delete('layout');
+      history.replaceState(history.state, '', url);
+    }
     session = sessions.get(hall.id);
     changeView(session.viewing, false);
     for (const button of chipButtons.values()) button.remove();
@@ -453,14 +467,26 @@
     returningToMap = false;
   }
 
-  function showMap() {
+  function rememberPage(hash) {
+    if (location.hash === hash) return;
+    const url = new URL(location.href);
+    url.hash = hash;
+    history.pushState(null, '', url);
+  }
+
+  function reveal(panel, target) {
+    target.focus({ preventScroll: true });
+    panel.scrollIntoView({ block: 'start' });
+  }
+
+  function showMap(record = true) {
     stopPreviewFlow();
     mode = 'map';
     view = '3d';
     travel = undefined;
+    if (record) rememberPage('#seats');
     render();
-    if (!previewSelection.disabled) previewSelection.focus({ preventScroll: true });
-    else seatingEntry.focus({ preventScroll: true });
+    reveal(mapPanel, mapTitle);
   }
 
   function leavePreview() {
@@ -476,34 +502,33 @@
     render();
   }
 
-  function showAnalysis() {
+  function showAnalysis(record = true) {
     stopPreviewFlow();
     travel = undefined;
     mode = 'preview';
     view = 'analysis';
+    if (record) rememberPage('#analysis');
     render();
-    get('preview-title').focus({ preventScroll: true });
-    preview.scrollIntoView({ block: 'nearest' });
+    reveal(preview, previewTitle);
   }
 
-  function enterPreview(atSeat = false) {
-    if (atSeat ? !hall.seatMap.has(session.viewing) : !session.selected.size) return;
+  function enterPreview(atSeat = false, record = true, overview = '') {
     stopPreviewFlow();
-    if (!atSeat && !session.selected.has(session.viewing)) session.viewing = Array.from(session.selected).at(-1);
+    session.viewing ??= Array.from(session.selected).at(-1);
     mode = 'preview';
     view = '3d';
-    session.overview = !atSeat && Boolean(renderer) && !reduceMotion.matches;
-    session.side = false;
-    previewIntro = session.overview;
+    previewIntro = !overview && !atSeat && Boolean(renderer) && !reduceMotion.matches && Boolean(session.viewing);
+    session.overview = Boolean(overview) || !session.viewing || previewIntro;
+    session.side = overview === '#tiers';
+    if (record) rememberPage('#preview');
     moveCamera(false);
     render();
-    (renderer ? canvas : get('preview-title')).focus({ preventScroll: true });
-    preview.scrollIntoView({ block: 'nearest' });
+    reveal(preview, renderer ? canvas : previewTitle);
   }
 
   function drawExitRoute() {
-    if (mode !== 'exit' || !confirmedSeats) return;
-    const { hall: model, seats } = confirmedSeats;
+    if (mode !== 'exit' || !session.confirmation) return;
+    const { hall: model, seats } = session.confirmation;
     const seat = model.seatMap.get(exitSeat.value);
     const route = ExitGuide.route(model, seat);
     const { exit, distance } = route;
@@ -522,20 +547,18 @@
     ExitGuide.draw(exitMap, model, seats, seat, route);
   }
 
-  function showExitGuide() {
+  function showExitGuide(record = true) {
+    if (!session.confirmation) return;
     stopPreviewFlow();
     travel = undefined;
-    const seats = Array.from(session.selected, id => hall.seatMap.get(id));
-    if (!seats.length) return;
-    confirmedSeats = { hall, seats };
+    const { seats, origin } = session.confirmation;
     exitSeat.replaceChildren(...seats.map(seat => new Option(seatLabel(seat), seat.id)));
-    if (session.selected.has(session.viewing)) exitSeat.value = session.viewing;
+    exitSeat.value = origin;
     mode = 'exit';
+    if (record) rememberPage('#exit');
     render();
     drawExitRoute();
-    const title = get('exit-title');
-    title.focus({ preventScroll: true });
-    exitPanel.scrollIntoView({ block: 'nearest' });
+    reveal(exitPanel, get('exit-title'));
   }
 
   function render() {
@@ -555,9 +578,12 @@
     preview.hidden = !previewing;
     perspective.hidden = view !== '3d';
     get('analysis-view').hidden = view !== 'analysis';
-    seatingEntry.setAttribute('aria-pressed', !showingRoute && view !== 'analysis');
-    analysisEntry.setAttribute('aria-pressed', analyzing);
-    get('preview-title').textContent = t(view === 'analysis' ? 'analysisTitle' : 'previewTitle');
+    for (const [entry, active] of [[seatingEntry, mode === 'map'], [previewEntry, focusedPreview], [analysisEntry, analyzing]]) {
+      if (active) entry.setAttribute('aria-current', 'page');
+      else entry.removeAttribute('aria-current');
+    }
+    previewTitle.textContent = t(view === 'analysis' ? 'analysisTitle' : 'previewTitle');
+    analysisSeatPicker.hidden = !analyzing;
     pairedView.textContent = t(analyzing ? 'previewSeat' : 'analyzeSeat');
     pairedView.disabled = !seat;
     get('map-analysis-hint').hidden = !analyzing;
@@ -584,6 +610,7 @@
     get('seat-count').textContent = `${session.selected.size} / ${seatLimit}`;
     clear.disabled = !session.selected.size;
     bookSeats.disabled = !session.selected.size;
+    recentExit.hidden = !session.confirmation;
     previewSelection.disabled = returningToMap || (!focusedPreview && !(analyzing ? seat : session.selected.size));
     previewSelection.textContent = t(focusedPreview ? 'backToMap' : 'preview');
     selectViewing.hidden = !seat || !renderer || session.overview;
@@ -719,7 +746,11 @@
     scheduleDraw();
   }
 
-  seatingEntry.addEventListener('click', leavePreview);
+  seatingEntry.addEventListener('click', () => showMap());
+  previewEntry.addEventListener('click', () => {
+    if (mode === 'preview' && view === '3d') reveal(preview, renderer ? canvas : previewTitle);
+    else enterPreview(mode !== 'map');
+  });
   languageSwitch.addEventListener('click', () => {
     CinemaLanguage.select(isEnglish() ? 'zh' : 'en');
     CinemaLanguage.apply();
@@ -728,11 +759,12 @@
     announce(selectionNotice);
     render();
     if (mode === 'exit') {
-      for (const option of exitSeat.options) option.text = seatLabel(confirmedSeats.hall.seatMap.get(option.value));
+      for (const option of exitSeat.options) option.text = seatLabel(session.confirmation.hall.seatMap.get(option.value));
       drawExitRoute();
     }
   });
-  analysisEntry.addEventListener('click', showAnalysis);
+  analysisEntry.addEventListener('click', () => showAnalysis());
+  analysisSeatPicker.addEventListener('click', () => reveal(mapPanel, seatButtons.get(session.viewing) ?? mapTitle));
   pairedView.addEventListener('click', () => {
     if (view === 'analysis') enterPreview(true);
     else showAnalysis();
@@ -760,14 +792,34 @@
     booking.showModal();
   });
   booking.addEventListener('close', () => {
-    if (booking.returnValue === 'confirm') showExitGuide();
+    if (booking.returnValue !== 'confirm') return;
+    const seats = Array.from(session.selected, id => hall.seatMap.get(id));
+    if (!seats.length) return;
+    const origin = session.selected.has(session.viewing) ? session.viewing : seats[0].id;
+    session.confirmation = { hall, seats, origin };
+    showExitGuide();
   });
-  get('exit-back').addEventListener('click', showMap);
+  get('exit-back').addEventListener('click', () => showMap());
+  recentExit.addEventListener('click', () => showExitGuide());
   get('exit-analysis').addEventListener('click', () => {
     changeView(exitSeat.value, false);
     showAnalysis();
   });
-  exitSeat.addEventListener('change', drawExitRoute);
+  exitSeat.addEventListener('change', () => {
+    session.confirmation.origin = exitSeat.value;
+    drawExitRoute();
+  });
+  window.addEventListener('popstate', () => {
+    const route = new URL(location.href);
+    const { searchParams, hash } = route;
+    const option = profileFor(searchParams.get('cinema') ?? 'dg-gt', searchParams.get('layout'));
+    if (option) changeHall(option, false);
+    if (hash === '#exit' && session.confirmation) showExitGuide(false);
+    else if (hash === '#analysis') showAnalysis(false);
+    else if (hash === '#preview') enterPreview(true, false);
+    else if (hash === '#overview' || hash === '#tiers') enterPreview(true, false, hash);
+    else showMap(false);
+  });
   new ResizeObserver(drawExitRoute).observe(exitMap);
   reset.addEventListener('click', recenter);
   levelView.addEventListener('click', () => turn(basePose.yaw, 0));
