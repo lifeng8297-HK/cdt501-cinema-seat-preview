@@ -1,8 +1,8 @@
 const AnalysisView = (() => {
-  const centerColor = '#70d7ca';
+  const centerColor = '#8bb8ff';
   const subtitleColor = '#edc579';
-  const referenceColor = '#a4b4a8';
-  const activeColor = '#e5ffb2';
+  const referenceColor = '#b0b0b0';
+  const activeColor = '#75a9ff';
   const fields = new WeakMap();
 
   function surface(canvas) {
@@ -88,10 +88,10 @@ const AnalysisView = (() => {
     const point = (x, z) => [width / 2 + x * scale, top + z * scale];
     const { screen } = hall;
     const roomWidth = hall.width * scale, roomHeight = hall.length * scale;
-    ctx.fillStyle = '#172923';
+    ctx.fillStyle = '#252525';
     ctx.fillRect(left, top, roomWidth, roomHeight);
     if (showAcoustics) ctx.drawImage(field(hall), left, top, roomWidth, roomHeight);
-    ctx.strokeStyle = '#7c9c8b';
+    ctx.strokeStyle = '#949494';
     ctx.lineWidth = 1;
     ctx.strokeRect(left, top, roomWidth, roomHeight);
 
@@ -100,10 +100,10 @@ const AnalysisView = (() => {
       if (row[0].row === 1 || row[0].row === hall.rows.length || row[0].row % 3 === 0 || seat?.row === row[0].row) {
         text(ctx, row[0].row, left - 7, y, referenceColor, 'right');
       }
-      if (seat?.row === row[0].row) line(ctx, [left + 1, y], [left + roomWidth - 1, y], '#c9e4be91', 1, [2, 3]);
+      if (seat?.row === row[0].row) line(ctx, [left + 1, y], [left + roomWidth - 1, y], '#dcdcdc91', 1, [2, 3]);
       for (const other of row) {
         dot(ctx, point(other.x, other.z), Math.min(3.0, hall.pitch * scale / 3),
-          selected.has(other.id) ? activeColor : '#acc6b8');
+          selected.has(other.id) ? activeColor : '#bfbfbf');
       }
     }
 
@@ -118,26 +118,26 @@ const AnalysisView = (() => {
       ctx.lineTo(...leftEdge);
       ctx.lineTo(...rightEdge);
       ctx.closePath();
-      ctx.fillStyle = '#7be8cb23';
+      ctx.fillStyle = '#cfcfcf23';
       ctx.fill();
-      line(ctx, origin, leftEdge, '#9cdbc3bd', 1);
-      line(ctx, origin, rightEdge, '#9cdbc3bd', 1);
-      line(ctx, origin, straight, '#f0f5e3', 1, [4, 4]);
+      line(ctx, origin, leftEdge, '#ccccccbd', 1);
+      line(ctx, origin, rightEdge, '#ccccccbd', 1);
+      line(ctx, origin, straight, '#f3f3f3', 1, [4, 4]);
       line(ctx, origin, center, centerColor, 1.9);
       const angle = Math.atan2(center[1] - origin[1], center[0] - origin[0]);
       arc(ctx, origin, 20, -Math.PI / 2, angle, '#fbf1b6');
-      dot(ctx, origin, 6, '#1d3228');
+      dot(ctx, origin, 6, '#2d2d2d');
       dot(ctx, origin, 4.2, activeColor);
     }
 
     ctx.beginPath();
     ctx.moveTo(...leftEdge);
     ctx.quadraticCurveTo(center[0], center[1] - screen.curve * scale, ...rightEdge);
-    ctx.strokeStyle = '#d1f5d2';
+    ctx.strokeStyle = '#ebebeb';
     ctx.lineWidth = 2.3;
     ctx.stroke();
-    text(ctx, CinemaLanguage.t('screen'), width / 2, 10, '#dce9dc', 'center');
-    dot(ctx, center, 2.4, '#d1f5d2');
+    text(ctx, CinemaLanguage.t('screen'), width / 2, 10, '#e5e5e5', 'center');
+    dot(ctx, center, 2.4, '#ebebeb');
 
     if (!showAcoustics) return;
     for (const speaker of hall.speakers) {
@@ -185,7 +185,7 @@ const AnalysisView = (() => {
 
     const screenTop = point(screen.z, top);
     const screenBottom = point(screen.z, screen.bottom);
-    line(ctx, screenTop, screenBottom, '#d1f5d2', 3);
+    line(ctx, screenTop, screenBottom, '#ebebeb', 3);
     if (!seat) return;
 
     const eye = point(seat.z, metrics.eye);
@@ -195,7 +195,7 @@ const AnalysisView = (() => {
     const tread = treads[seat.row - 1];
     line(ctx, point(Math.max(tread.start, seat.z - hall.spacing / 2), tread.height),
       point(Math.min(tread.end, seat.z + hall.spacing / 2), tread.height), activeColor, 2.2);
-    line(ctx, eye, seatFloor, '#c8d4b1', 1);
+    line(ctx, eye, seatFloor, '#cfcfcf', 1);
     line(ctx, eye, [screenTop[0] + 4, eye[1]], referenceColor, 1, [4, 4]);
     line(ctx, eye, center, centerColor, 1.7);
     line(ctx, eye, subtitle, subtitleColor, 1.6);

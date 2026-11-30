@@ -152,10 +152,10 @@ const Auditorium = (() => {
     const wall = [0.093, 0.092, 0.100];
     const dark = [0.041, 0.043, 0.048];
     const brass = [0.57, 0.38, 0.21];
-    const amber = [0.98, 0.70, 0.38];
+    const amber = [1.0, 0.84, 0.62];
     const stepLight = [0.67, 0.43, 0.23];
     box(0, -0.13, length / 2, width + 0.1, 0.25, length, floorColor);
-    box(0, ceiling / 2, 0.15, width + 0.2, ceiling, 0.3, [0.105, 0.112, 0.088]);
+    box(0, ceiling / 2, 0.15, width + 0.2, ceiling, 0.3, [0.095, 0.092, 0.088]);
     box(0, ceiling / 2, length, width + 0.2, ceiling, 0.23, wall);
     box(0, ceiling, length / 2, width + 0.2, 0.28, length, [0.048, 0.052, 0.062]);
     box(0, 0.15, 1.39, width * 0.91, 0.32, 1.87, [0.15, 0.14, 0.13]);
@@ -233,7 +233,8 @@ const Auditorium = (() => {
     for (const [index, row] of rows.entries()) {
       for (const seat of row) {
         const { x, z, floor } = seat;
-        const textile = shade(fabric, index % 2 === 0 ? 1.08 : 0.95);
+        const charcoal = fabric[0] * 0.2126 + fabric[1] * 0.7152 + fabric[2] * 0.0722;
+        const textile = shade([charcoal * 0.79, charcoal * 0.78, charcoal * 0.76], index % 2 === 0 ? 1.08 : 0.95);
         const chairWidth = pitch * 0.79;
         const cushionDepth = 0.60;
         box(x, floor + 0.16, z, chairWidth * 0.62, 0.34, 0.38, dark);
@@ -385,7 +386,7 @@ const Auditorium = (() => {
     const fragment = shader(gl.FRAGMENT_SHADER, `
       precision mediump float;
       uniform sampler2D film;
-      uniform float wallScale, screening, screenHeight;
+      uniform float wallScale, screening, screenHeight, warmth;
       uniform highp vec3 eye;
       varying vec3 tint, worldPosition, worldNormal;
       varying vec2 texCoord;
@@ -408,8 +409,11 @@ const Auditorium = (() => {
           float seam = 1.0 - 0.14 * exp(-pow((edge - 0.045) * 180.0, 2.0));
           float ambient = mix(0.52, 0.15, screening);
           base = tint * (ambient + overheadLight * mix(0.50, 0.08, screening) + diffuse * nearScreen * 0.64);
+          base *= mix(vec3(1.0), vec3(1.06, 0.94, 0.79), warmth);
+          float sideGlow = smoothstep(0.1, 0.95, abs(worldPosition.x) * wallScale);
+          base += vec3(0.030, 0.020, 0.009) * sideGlow * overheadLight * warmth * (1.0 - screening * 0.8);
           base *= seam * (1.0 + weave * 0.025 / (1.0 + depthFromSeat * 0.3));
-          base += vec3(0.76, 0.85, 0.92) * (sheen * nearScreen + rim) * mix(1.0, 0.46, screening);
+          base += mix(vec3(0.82, 0.85, 0.89), vec3(0.96, 0.87, 0.73), warmth) * (sheen * nearScreen + rim) * mix(1.0, 0.46, screening);
         } else if (useTexture > 2.5) {
           base = tint * mix(1.24, 0.62, screening);
         } else if (useTexture > 1.5) {
@@ -424,8 +428,9 @@ const Auditorium = (() => {
           vec3 n = normalize(worldNormal);
           float surfaceLight = 0.66 + 0.34 * max(0.0, dot(n, normalize(vec3(0.2, 1.0, -0.3))));
           base = tint * mix(roomLight, 0.25 + 0.40 * screenLight, screening) * surfaceLight;
+          base *= mix(vec3(1.0), vec3(1.04, 0.96, 0.84), warmth);
           base += vec3(0.030, 0.044, 0.058) * screenLight;
-          base += vec3(0.069, 0.039, 0.016) * wallLight * bands * (1.0 - 0.88 * screening);
+          base += mix(vec3(0.022), vec3(0.069, 0.046, 0.024), warmth) * wallLight * bands * (1.0 - 0.88 * screening);
           float nearby = exp(-max(0.0, depthFromSeat) * 0.14);
           float carpet = sin(worldPosition.x * 150.0) * sin(worldPosition.z * 135.0);
           float panels = sin(worldPosition.y * 180.0) * sin(worldPosition.z * 140.0);
@@ -450,7 +455,7 @@ const Auditorium = (() => {
       gl.enableVertexAttribArray(location);
       gl.vertexAttribPointer(location, size, gl.FLOAT, false, 48, offset * 4);
     }
-    const uniforms = Object.fromEntries(['eye', 'right', 'up', 'forward', 'scale', 'film', 'wallScale', 'screening', 'screenHeight']
+    const uniforms = Object.fromEntries(['eye', 'right', 'up', 'forward', 'scale', 'film', 'wallScale', 'screening', 'screenHeight', 'warmth']
       .map(name => [name, gl.getUniformLocation(program, name)]));
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -462,7 +467,7 @@ const Auditorium = (() => {
     gl.uniform1i(uniforms.film, 0);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
-    gl.clearColor(0.035, 0.046, 0.042, 1);
+    gl.clearColor(0.025, 0.025, 0.028, 1);
 
     let rowEnds;
     let renderedHall;
@@ -519,6 +524,7 @@ const Auditorium = (() => {
       gl.uniform3f(uniforms.up, ...up);
       gl.uniform2f(uniforms.scale, magnification / aspect, magnification);
       gl.uniform1f(uniforms.screening, screening);
+      gl.uniform1f(uniforms.warmth, 1 - Math.max(0, Math.min(1, overhead)));
       // A row whose whole bounding box is behind the camera contributes no pixels.
       let visibleRows = hall.rows.length;
       if (forward[2] < -0.01) {

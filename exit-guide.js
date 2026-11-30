@@ -39,14 +39,14 @@ const ExitGuide = (() => {
       ctx.fill();
     };
 
-    ctx.fillStyle = '#1a2820';
+    ctx.fillStyle = '#242424';
     ctx.fillRect(left, top, hall.width * scale, hall.length * scale);
-    ctx.strokeStyle = '#4c6150';
+    ctx.strokeStyle = '#5b5b5b';
     ctx.strokeRect(left, top, hall.width * scale, hall.length * scale);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '12px system-ui, sans-serif';
-    ctx.fillStyle = '#b8cbbc';
+    ctx.fillStyle = '#c6c6c6';
     ctx.fillText(CinemaLanguage.t('screen'), width / 2, top - 11);
     ctx.fillRect(width / 2 - hall.screen.width * scale / 2, top + 4, hall.screen.width * scale, 2);
 
@@ -54,13 +54,13 @@ const ExitGuide = (() => {
     for (const row of hall.rows) {
       for (const seat of row) {
         const [x, y] = point(seat.x, seat.z);
-        ctx.fillStyle = '#547060';
+        ctx.fillStyle = '#696969';
         ctx.fillRect(x - seatSize / 2, y - seatSize / 2, seatSize, seatSize);
       }
     }
 
     const marks = seats.map(seat => point(seat.x, seat.z));
-    for (const [x, z] of marks) center(x, z, 3, '#e7faba');
+    for (const [x, z] of marks) center(x, z, 3, '#f1f1f1');
     const track = path.points.map(([x, z]) => point(x, z));
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -68,27 +68,27 @@ const ExitGuide = (() => {
     ctx.moveTo(...track[0]);
     for (const position of track.slice(1)) ctx.lineTo(...position);
     ctx.lineWidth = 6;
-    ctx.strokeStyle = '#102115';
+    ctx.strokeStyle = '#1d1d1d';
     ctx.stroke();
     ctx.lineWidth = 3.5;
-    ctx.strokeStyle = '#dafaad';
+    ctx.strokeStyle = '#eeeeee';
     ctx.stroke();
 
     for (const exit of exits(hall)) {
       const [x, y] = point(exit.x, exit.z);
       const selected = exit.id === path.exit.id;
-      ctx.fillStyle = selected ? '#dafaad' : '#294437';
+      ctx.fillStyle = selected ? '#eeeeee' : '#3d3d3d';
       ctx.fillRect(x - 9, y - 9, 18, 18);
-      ctx.strokeStyle = selected ? '#f0ffd8' : '#7d9c88';
+      ctx.strokeStyle = selected ? '#f9f9f9' : '#949494';
       ctx.lineWidth = 1;
       ctx.strokeRect(x - 9, y - 9, 18, 18);
       ctx.font = '700 12px system-ui, sans-serif';
-      ctx.fillStyle = selected ? '#182419' : '#e3ebdd';
+      ctx.fillStyle = selected ? '#212121' : '#e8e8e8';
       ctx.fillText(exit.id, x, y);
     }
     const [startX, startY] = point(active.x, active.z);
-    center(startX, startY, 5, '#16251b');
-    center(startX, startY, 3.5, '#dafaad');
+    center(startX, startY, 5, '#212121');
+    center(startX, startY, 3.5, '#eeeeee');
   }
 
   return { route, draw };
