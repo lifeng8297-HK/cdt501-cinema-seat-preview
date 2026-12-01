@@ -44,6 +44,23 @@
   const seatScroll = get('seat-scroll');
   const workspace = get('workspace');
   const stage = get('immersive-stage');
+  get('map-zoom').addEventListener('click', () => {
+    const enlarged = stage.dataset.mapZoom !== 'enlarged';
+    stage.dataset.mapZoom = enlarged ? 'enlarged' : 'fit';
+    get('map-zoom').setAttribute('aria-pressed', String(enlarged));
+    get('map-zoom').dataset.i18n = enlarged ? 'fitMap' : 'enlargeMap';
+    get('map-zoom').textContent = t(enlarged ? 'fitMap' : 'enlargeMap');
+    requestAnimationFrame(() => {
+      const active = seatButtons.get(session.viewing);
+      seatScroll.scrollLeft = Math.max(0, (seatScroll.scrollWidth - seatScroll.clientWidth) / 2);
+      if (enlarged && active) {
+        seatScroll.scrollLeft += active.getBoundingClientRect().left - seatScroll.getBoundingClientRect().left - seatScroll.clientWidth / 2 + active.offsetWidth / 2;
+        const row = active.parentElement;
+        seatScroll.scrollTop = Math.max(0, row.offsetTop - seatScroll.offsetTop - seatScroll.clientHeight / 2);
+      } else seatScroll.scrollTop = 0;
+      detectOverflow();
+    });
+  });
   const mapPanel = get('map-panel');
   const mapTitle = get('map-title');
   const preview = get('preview-panel');
@@ -1180,6 +1197,13 @@
     }
   }, { rootMargin: '0px 0px -8% 0px', threshold: 0.05 });
   for (const chapter of chapters) chapterObserver.observe(chapter);
+  const mobileLayout = matchMedia('(max-width: 600px)');
+  function mountMobileDock() {
+    if (mobileLayout.matches) get('mobile-dock-host').append(dock);
+    else workspace.after(dock);
+  }
+  mobileLayout.addEventListener('change', mountMobileDock);
+  mountMobileDock();
   buildSeatMap();
   announce();
   initializeView();

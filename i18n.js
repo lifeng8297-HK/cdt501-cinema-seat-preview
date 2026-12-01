@@ -15,6 +15,8 @@ const CinemaLanguage = (() => {
     cinema: ['影院', 'Cinema'],
     cinemaViews: ['影院页面', 'Cinema views'],
     viewControls: ['视角控制', 'View controls'],
+    enlargeMap: ['放大选座', 'Enlarge seats'],
+    fitMap: ['适应全图', 'Fit all seats'],
     compareSeat: ['切换比较座位', 'Compare selected seats'],
     currentPreview: ['正在预览 · {0}', 'Viewing · {0}'],
     screenBounce: ['幕面映光', 'Screen light spill'],

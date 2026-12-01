@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#0b0b0c">
   <meta name="description" content="影院选座与三维座位视角的交互原型。" data-i18n-content="description">
   <title>映前 · 影院选座</title>
-  <link rel="stylesheet" href="styles.css?v=23">
-  <script defer src="i18n.js?v=23"></script>
-  <script defer src="hall-data.js?v=23"></script>
-  <script defer src="auditorium.js?v=23"></script>
-  <script defer src="analysis-view.js?v=23"></script>
-  <script defer src="exit-guide.js?v=23"></script>
-  <script defer src="app.js?v=23"></script>
+  <link rel="stylesheet" href="styles.css?v=24">
+  <script defer src="i18n.js?v=24"></script>
+  <script defer src="hall-data.js?v=24"></script>
+  <script defer src="auditorium.js?v=24"></script>
+  <script defer src="analysis-view.js?v=24"></script>
+  <script defer src="exit-guide.js?v=24"></script>
+  <script defer src="app.js?v=24"></script>
 </head>
 <body>
   <header class="topbar">
@@ -53,7 +53,7 @@
       <section class="panel map-panel" id="map-panel" aria-labelledby="map-title">
         <div class="panel-heading">
           <h2 id="map-title" tabindex="-1" data-i18n="seatMap">座位图</h2>
-          <span class="panel-meta" id="map-meta"></span>
+          <div class="map-heading-actions"><span class="panel-meta" id="map-meta"></span><button type="button" class="quiet-button mobile-map-zoom" id="map-zoom" aria-pressed="false" data-i18n="enlargeMap">放大选座</button></div>
         </div>
         <div class="map" id="map" aria-label="影厅座位图">
           <div class="screen-mark" aria-hidden="true"><span id="screen-mark-label">银幕</span></div>
@@ -99,6 +99,7 @@
       </section>
       </div>
       </div>
+      <div class="mobile-dock-host" id="mobile-dock-host"></div>
       <button type="button" class="analysis-door" id="analysis-door" data-i18n="exploreAnalysis">向下探索 · 俯视与视线分析</button>
       <section class="panel analysis-panel" id="analysis-panel" aria-labelledby="analysis-title">
         <div class="panel-heading">
