@@ -392,10 +392,30 @@ const Auditorium = (() => {
       precision mediump float;
       uniform sampler2D film;
       uniform float wallScale, screening, screenHeight, warmth;
+      uniform vec3 screenPatches[6];
+      uniform vec3 screenGeometry;
+      uniform float bounceStrength;
       uniform highp vec3 eye;
       varying vec3 tint, worldPosition, worldNormal;
       varying vec2 texCoord;
       varying float useTexture, depthFromSeat;
+      vec3 screenSpill(vec3 position, vec3 normal) {
+        vec3 radiance = vec3(0.0);
+        for (int index = 0; index < 6; index++) {
+          float column = float(index - (index / 3) * 3);
+          float row = float(index / 3);
+          vec3 emitter = vec3(((column + 0.5) / 3.0 - 0.5) * screenGeometry.x,
+            screenHeight + (0.5 - (row + 0.5) / 2.0) * screenGeometry.y, screenGeometry.z);
+          vec3 delta = emitter - position;
+          float distanceSquared = max(dot(delta, delta), 1.0);
+          vec3 direction = delta * inversesqrt(distanceSquared);
+          float incidence = max(0.0, dot(normal, direction));
+          float emission = max(0.0, -direction.z);
+          float area = screenGeometry.x * screenGeometry.y / 6.0;
+          radiance += screenPatches[index] * incidence * emission * min(0.6, area / distanceSquared);
+        }
+        return radiance * bounceStrength * mix(0.65, 1.25, screening);
+      }
       void main() {
         vec3 base;
         if (useTexture > 3.5) {
@@ -419,6 +439,7 @@ const Auditorium = (() => {
           base += vec3(0.030, 0.020, 0.009) * sideGlow * overheadLight * warmth * (1.0 - screening * 0.8);
           base *= seam * (1.0 + weave * 0.025 / (1.0 + depthFromSeat * 0.3));
           base += mix(vec3(0.82, 0.85, 0.89), vec3(0.96, 0.87, 0.73), warmth) * (sheen * nearScreen + rim) * mix(1.0, 0.46, screening);
+          base += screenSpill(worldPosition, n) * (tint + 0.10) * 0.9;
         } else if (useTexture > 2.5) {
           base = tint * mix(1.24, 0.62, screening);
         } else if (useTexture > 1.5) {
@@ -436,6 +457,7 @@ const Auditorium = (() => {
           base *= mix(vec3(1.0), vec3(1.04, 0.96, 0.84), warmth);
           base += vec3(0.030, 0.044, 0.058) * screenLight;
           base += mix(vec3(0.022), vec3(0.069, 0.046, 0.024), warmth) * wallLight * bands * (1.0 - 0.88 * screening);
+          base += screenSpill(worldPosition, n) * (tint + 0.08) * 0.75;
           float nearby = exp(-max(0.0, depthFromSeat) * 0.14);
           float carpet = sin(worldPosition.x * 150.0) * sin(worldPosition.z * 135.0);
           float panels = sin(worldPosition.y * 180.0) * sin(worldPosition.z * 140.0);
@@ -460,7 +482,7 @@ const Auditorium = (() => {
       gl.enableVertexAttribArray(location);
       gl.vertexAttribPointer(location, size, gl.FLOAT, false, 48, offset * 4);
     }
-    const uniforms = Object.fromEntries(['eye', 'right', 'up', 'forward', 'scale', 'film', 'wallScale', 'screening', 'screenHeight', 'warmth']
+    const uniforms = Object.fromEntries(['eye', 'right', 'up', 'forward', 'scale', 'film', 'wallScale', 'screening', 'screenHeight', 'warmth', 'screenGeometry', 'bounceStrength', 'screenPatches[0]']
       .map(name => [name, gl.getUniformLocation(program, name)]));
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -494,16 +516,31 @@ const Auditorium = (() => {
         gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
         gl.uniform1f(uniforms.wallScale, 2 / hall.width);
         gl.uniform1f(uniforms.screenHeight, hall.screen.bottom + hall.screen.height / 2);
+        gl.uniform3f(uniforms.screenGeometry, hall.screen.width, hall.screen.height, hall.screen.z);
         rowEnds = mesh.rowEnds;
       }
       if (!frames.has(english)) frames.set(english, makeFilmFrame(hall.screen, filmImage));
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, frames.get(english));
+      const frame = frames.get(english);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, frame);
+      // Six area samples are computed only when the image/hall/language changes.
+      const sampler = document.createElement('canvas');
+      sampler.width = 24;
+      sampler.height = 16;
+      const context = sampler.getContext('2d', { willReadFrequently: true });
+      context.drawImage(frame, 0, 0, 24, 16);
+      const pixels = context.getImageData(0, 0, 24, 16).data;
+      const colors = new Float32Array(18);
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 24; x++) {
+        const patch = Math.floor(y / 8) * 3 + Math.floor(x / 8);
+        for (let channel = 0; channel < 3; channel++) colors[patch * 3 + channel] += Math.pow(pixels[(y * 24 + x) * 4 + channel] / 255, 2.2) / 64;
+      }
+      gl.uniform3fv(uniforms['screenPatches[0]'], colors);
       renderedHall = hall;
       renderedEnglish = english;
       renderedRevision = filmRevision;
     }
 
-    function draw(hall, pose, moving, seat, screening = 0) {
+    function draw(hall, pose, moving, seat, screening = 0, screenBounce = true) {
       const { clientWidth, clientHeight } = canvas;
       if (!clientWidth || !clientHeight || gl.isContextLost()) return;
       setHall(hall);
@@ -538,6 +575,7 @@ const Auditorium = (() => {
       gl.uniform3f(uniforms.up, ...up);
       gl.uniform2f(uniforms.scale, magnification / aspect, magnification);
       gl.uniform1f(uniforms.screening, screening);
+      gl.uniform1f(uniforms.bounceStrength, screenBounce ? 1 : 0);
       gl.uniform1f(uniforms.warmth, 1 - Math.max(0, Math.min(1, overhead)));
       // A row whose whole bounding box is behind the camera contributes no pixels.
       let visibleRows = hall.rows.length;

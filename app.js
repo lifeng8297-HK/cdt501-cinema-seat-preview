@@ -22,6 +22,7 @@
   let zoomAim = pose.zoom;
   let screening = false;
   let lighting = 0;
+  let screenBounce = true;
   let drag;
   let renderer;
   let screenImage;
@@ -362,6 +363,10 @@
     const yawDelta = Math.atan2(Math.sin(target.yaw - source.yaw), Math.cos(target.yaw - source.yaw));
     result.yaw = source.yaw + yawDelta * progress;
     if (controls) {
+      // Settle the tighter seated lens after the room's position is established.
+      const lensProgress = source.overhead > target.overhead ? Math.max(0, Math.min(1, (progress - 0.28) / 0.72)) : progress;
+      const lensEase = lensProgress * lensProgress * (3 - 2 * lensProgress);
+      result.natural = source.natural + (target.natural - source.natural) * lensEase;
       const inverse = 1 - progress;
       for (const key of ['x', 'y', 'z']) {
         result[key] = inverse ** 3 * source[key] + 3 * inverse ** 2 * progress * controls[0][key] +
@@ -658,6 +663,15 @@
     if (!focusedPreview) previewControls.open = false;
     dockExpand.textContent = t(dockExpand.getAttribute('aria-expanded') === 'true' ? 'dockLess' : 'dockMore');
     const seat = hall.seatMap.get(session.viewing);
+    const comparing = get('compare-seat');
+    const comparisonIds = [...new Set([session.viewing, ...session.selected].filter(Boolean))];
+    comparing.replaceChildren(...comparisonIds.map(id => new Option(seatLabel(hall.seatMap.get(id)), id)));
+    comparing.value = session.viewing ?? '';
+    comparing.hidden = !focusedPreview || comparisonIds.length < 2;
+    get('dock-current-seat').hidden = !focusedPreview || !seat;
+    get('dock-current-seat').textContent = seat ? t('currentPreview', seatLabel(seat)) : '';
+    get('dock-select-seat').hidden = !focusedPreview || !seat || session.overview || session.selected.has(session.viewing);
+    get('dock-select-seat').disabled = session.selected.size >= seatLimit;
     workspace.classList.remove('map-only', 'focused-preview', 'show-elevations');
     workspace.classList.toggle('wide-map', hall.columns > 12);
     workspace.hidden = false;
@@ -802,14 +816,14 @@
     const dimming = !reduceMotion.matches && Math.abs(lighting - targetLighting) > 0.004;
     lighting = dimming ? lighting + (targetLighting - lighting) * (1 - Math.exp(-elapsed / 70)) : targetLighting;
     const moving = Boolean(travel || aiming || drag?.moved) && !reduceMotion.matches;
-    const marker = renderer.draw(hall, pose, moving, hall.seatMap.get(session.viewing), lighting);
+    const marker = renderer.draw(hall, pose, moving, hall.seatMap.get(session.viewing), lighting, screenBounce);
     if (previewIntro) {
       previewIntro = false;
       previewTimer = setTimeout(() => {
         session.overview = false;
         moveCamera(true);
         render();
-      }, 170);
+      }, 240);
     }
     worldSeat.hidden = !marker;
     if (marker) {
@@ -878,6 +892,20 @@
   });
   selectViewing.addEventListener('click', () => {
     if (session.viewing) toggleSeat(session.viewing, false);
+  });
+  get('dock-select-seat').addEventListener('click', () => {
+    if (session.viewing && !session.selected.has(session.viewing)) toggleSeat(session.viewing, false);
+  });
+  get('compare-seat').addEventListener('change', event => {
+    stopPreviewFlow();
+    session.overview = false;
+    changeView(event.target.value);
+    render();
+  });
+  get('screen-bounce').addEventListener('click', () => {
+    screenBounce = !screenBounce;
+    get('screen-bounce').setAttribute('aria-pressed', String(screenBounce));
+    scheduleDraw();
   });
   bookSeats.addEventListener('click', () => {
     get('booking-hall').textContent = venue(hall);
@@ -957,9 +985,12 @@
       naturalView = natural;
       // Changing the lens preserves the current position and look direction.
       basePose = { ...basePose, natural: session.overview ? 0 : Number(naturalView) };
+      const target = { ...(travel?.target ?? pose), natural: basePose.natural };
+      const remaining = travel ? Math.max(480, travel.duration - (performance.now() - travel.start)) : 480;
+      const controls = travel?.controls ? flightControls(pose, target) : null;
       travel = reduceMotion.matches ? undefined : {
-        source: { ...pose }, target: { ...pose, natural: basePose.natural },
-        start: performance.now(), duration: 480, controls: null, lift: 0
+        source: { ...pose }, target,
+        start: performance.now(), duration: remaining, controls, lift: 0
       };
       if (reduceMotion.matches) pose.natural = basePose.natural;
       render();
@@ -1063,6 +1094,11 @@
     scheduleDraw();
   }, { passive: false });
   perspective.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !document.fullscreenElement) {
+      leavePreview();
+      event.preventDefault();
+      return;
+    }
     if (!session.viewing || !renderer || event.altKey || event.ctrlKey || event.metaKey) return;
     if (!event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
       moveRow(event.key === 'ArrowUp' ? -1 : 1);
