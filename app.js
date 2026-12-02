@@ -25,6 +25,7 @@
   let screenBounce = true;
   let drag;
   let hoveredSeat, pendingSeatClick, lastSeatClick, pendingSeatAction;
+  let pendingChipClick;
   const clickDelay = 550;
   let exitAnimationStart = 0, exitProgress = 1, exitRouteKey = '';
   let renderer;
@@ -102,13 +103,11 @@
   const analysisSeatPicker = get('analysis-seat-picker');
   const previewSelection = get('preview-selection');
   const pairedView = get('paired-view');
-  const selectViewing = get('select-viewing');
   const booking = get('booking-dialog');
   const bookSeats = get('book-seats');
   const exitPanel = get('exit-guide');
   const exitMap = get('exit-map');
   const exitSeat = get('exit-seat');
-  const recentExit = get('recent-exit');
   const dock = get('seat-selection');
   const dockExpand = get('dock-expand');
   const previewControls = get('preview-controls');
@@ -152,31 +151,56 @@
     };
   }
 
-  function syncCinemaPickers() {
+  let draftHall = hall;
+  function syncCinemaPickers(target = hall) {
+    draftHall = target;
     const regions = [...new Set(cases.map(item => item.region))];
     regionPicker.replaceChildren(...regions.map(region =>
       new Option(t('regionOption', place(region), cases.filter(item => item.region === region).length), region)));
-    regionPicker.value = hall.region;
-    const regionalCases = cases.filter(item => item.region === hall.region);
+    regionPicker.value = target.region;
+    const regionalCases = cases.filter(item => item.region === target.region);
     const cities = [...new Set(regionalCases.map(item => item.city))]
       .sort((a, b) => place(a).localeCompare(place(b), document.documentElement.lang));
     cityPicker.replaceChildren(...cities.map(city => new Option(place(city), city)));
-    cityPicker.value = hall.city;
-    cinemaPicker.replaceChildren(...regionalCases.filter(item => item.city === hall.city)
+    cityPicker.value = target.city;
+    cinemaPicker.replaceChildren(...regionalCases.filter(item => item.city === target.city)
       .map(item => new Option(venue(item), item.caseId)));
-    cinemaPicker.value = hall.caseId;
+    cinemaPicker.value = target.caseId;
+    get('directory-current').textContent = t('currentCinema', venue(hall));
+    get('candidate-name').textContent = venue(target);
+    get('candidate-format').textContent = format(target.format);
+    get('candidate-screen').textContent = `${target.screen.width.toFixed(2)} × ${target.screen.height.toFixed(2)} m`;
+    for (const picker of [regionPicker, cityPicker, cinemaPicker]) picker.disabled = picker.options.length === 1;
   }
   regionPicker.addEventListener('change', () => {
     const first = cases.find(item => item.region === regionPicker.value);
-    if (first) changeHall(profileFor(first.caseId, hall.basis));
+    if (first) syncCinemaPickers(profileFor(first.caseId, hall.basis));
   });
   cityPicker.addEventListener('change', () => {
-    const first = cases.find(item => item.region === hall.region && item.city === cityPicker.value);
-    if (first) changeHall(profileFor(first.caseId, hall.basis));
+    const first = cases.find(item => item.region === regionPicker.value && item.city === cityPicker.value);
+    if (first) syncCinemaPickers(profileFor(first.caseId, hall.basis));
   });
   cinemaPicker.addEventListener('change', () => {
     const option = profileFor(cinemaPicker.value, hall.basis);
-    if (option) changeHall(option);
+    if (option) syncCinemaPickers(option);
+  });
+  const directory = get('cinema-directory');
+  get('open-directory').addEventListener('click', () => {
+    syncCinemaPickers();
+    directory.showModal();
+  });
+  function cancelDirectory() { syncCinemaPickers(); directory.close(); }
+  get('cancel-directory').addEventListener('click', cancelDirectory);
+  directory.addEventListener('cancel', () => syncCinemaPickers());
+  get('confirm-directory').addEventListener('click', () => {
+    const target = draftHall;
+    directory.close();
+    changeHall(target);
+  });
+  directory.addEventListener('close', () => { if (!directory.open) syncCinemaPickers(); });
+  directory.addEventListener('click', event => {
+    const box = directory.getBoundingClientRect();
+    if (event.target === directory && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom)) cancelDirectory();
   });
   CinemaLanguage.apply();
   syncCinemaPickers();
@@ -235,10 +259,15 @@
     analysisMap.firstElementChild.removeAttribute('aria-describedby');
     for (const button of analysisMap.querySelectorAll('button')) {
       button.addEventListener('click', () => {
+        get('analysis-selection-status').textContent = '';
         session.overview = false;
         session.side = false;
         changeView(button.dataset.seat, false);
         render();
+      });
+      button.addEventListener('dblclick', event => {
+        event.preventDefault();
+        selectAnalysisSeat(button.dataset.seat);
       });
     }
     localizeSeatMap();
@@ -264,6 +293,32 @@
       button.title = button.getAttribute('aria-label');
     }
   }
+  function selectAnalysisSeat(id = session.viewing) {
+    const seat = hall.seatMap.get(id);
+    if (!seat) return;
+    const wasSelected = session.selected.has(id);
+    if (!session.selected.has(id) && session.selected.size >= seatLimit) {
+      get('analysis-selection-status').textContent = t('analysisSelectionFull');
+      return;
+    }
+    toggleSeat(id, false);
+    get('analysis-selection-status').textContent = t(wasSelected ? 'analysisDeselected' : 'analysisSelected', seatLabel(seat));
+  }
+  get('analysis-select-seat').addEventListener('click', () => selectAnalysisSeat());
+  function inspectAnalysisSeat(id) {
+    session.overview = false;
+    session.side = false;
+    changeView(id, false);
+    get('analysis-selection-status').textContent = '';
+    render();
+  }
+  get('analysis-row-picker').addEventListener('change', event => {
+    const row = hall.rows[Number(event.target.value)-1];
+    const previous = hall.seatMap.get(session.viewing);
+    const nearest = row.reduce((best, seat) => Math.abs(seat.x-(previous?.x??0)) < Math.abs(best.x-(previous?.x??0)) ? seat : best);
+    inspectAnalysisSeat(nearest.id);
+  });
+  get('analysis-number-picker').addEventListener('change', event => inspectAnalysisSeat(event.target.value));
 
   const emptySelection = document.createElement('span');
   emptySelection.className = 'selection-empty';
@@ -437,7 +492,7 @@
     }
     session = sessions.get(hall.id);
     if (mode === 'map') session.overview = true;
-    get('cinema-directory').open = false;
+    if (get('cinema-directory').open) get('cinema-directory').close();
     changeView(session.viewing, false);
     for (const button of chipButtons.values()) button.remove();
     chipButtons.clear();
@@ -469,15 +524,26 @@
         button.className = 'seat-chip';
         button.textContent = id;
         button.addEventListener('click', () => {
-          changeView(id);
-          render();
+          clearTimeout(pendingChipClick);
+          const model = hall;
+          pendingChipClick = setTimeout(() => {
+            if (hall !== model || !session.selected.has(id)) return;
+            if (mode === 'map') session.viewing = id;
+            else changeView(id);
+            render();
+          }, clickDelay);
+        });
+        button.addEventListener('dblclick', event => {
+          event.preventDefault();
+          clearTimeout(pendingChipClick);
+          if (session.selected.has(id)) selectAnalysisSeat(id);
         });
         chips.append(button);
         chipButtons.set(id, button);
       }
-      button.disabled = mode === 'map';
-      button.setAttribute('aria-label', t('previewChip', id));
-      button.setAttribute('aria-pressed', mode === 'preview' && id === session.viewing);
+      button.disabled = false;
+      button.setAttribute('aria-label', t('previewChipCancel', id));
+      button.setAttribute('aria-pressed', id === session.viewing);
     }
     emptySelection.hidden = session.selected.size > 0;
     emptySelection.textContent = t('noSeat');
@@ -559,6 +625,7 @@
   }
 
   function stopPreviewFlow() {
+    clearTimeout(pendingChipClick);
     clearTimeout(pendingSeatClick);
     lastSeatClick = undefined;
     manualCamera = true;
@@ -726,6 +793,11 @@
     if (!focusedPreview) previewControls.open = false;
     dockExpand.textContent = t(dockExpand.getAttribute('aria-expanded') === 'true' ? 'dockLess' : 'dockMore');
     const seat = hall.seatMap.get(session.viewing);
+    const analysisRow = get('analysis-row-picker'), analysisNumber = get('analysis-number-picker');
+    analysisRow.replaceChildren(...hall.rows.map(row => new Option(String(row[0].row), String(row[0].row))));
+    analysisRow.value = String(seat?.row ?? 1);
+    analysisNumber.replaceChildren(...hall.rows[(seat?.row ?? 1)-1].map(item => new Option(String(item.number), item.id)));
+    analysisNumber.value = seat?.id ?? hall.rows[0][0].id;
     const comparing = get('compare-seat');
     const comparisonIds = [...new Set([session.viewing, ...session.selected].filter(Boolean))];
     comparing.replaceChildren(...comparisonIds.map(id => new Option(seatLabel(hall.seatMap.get(id)), id)));
@@ -733,9 +805,13 @@
     comparing.hidden = !focusedPreview || comparisonIds.length < 2;
     get('dock-current-seat').hidden = !focusedPreview || !seat;
     get('dock-current-seat').textContent = seat ? t('currentPreview', seatLabel(seat)) : '';
-    get('dock-select-seat').hidden = !focusedPreview || !seat || session.overview;
-    get('dock-select-seat').textContent = t(session.selected.has(session.viewing) ? 'alreadySelected' : 'selectSeat');
-    get('dock-select-seat').disabled = session.selected.has(session.viewing) || session.selected.size >= seatLimit;
+    get('dock-select-seat').hidden = !focusedPreview || !seat || session.overview || session.selected.has(session.viewing);
+    get('dock-select-seat').textContent = t('selectSeat');
+    get('dock-select-seat').disabled = !session.selected.has(session.viewing) && session.selected.size >= seatLimit;
+    get('cancel-current-seat').hidden = showingRoute || !seat || !session.selected.has(session.viewing);
+    get('cancel-current-seat').disabled = !seat || !session.selected.has(session.viewing);
+    get('cancel-current-seat').title = seat ? t('cancelSeat', seatLabel(seat)) : t('cancelCurrentSeat');
+    get('cancel-current-seat').setAttribute('aria-label', get('cancel-current-seat').title);
     workspace.classList.remove('map-only', 'focused-preview', 'show-elevations');
     workspace.classList.toggle('wide-map', hall.columns > 12);
     workspace.hidden = false;
@@ -762,6 +838,8 @@
     pairedView.textContent = t('analyzeSeat');
     pairedView.disabled = !seat;
     get('analysis-preview').disabled = !seat;
+    get('analysis-select-seat').disabled = !seat || session.selected.has(session.viewing);
+    get('analysis-select-seat').textContent = t(session.selected.has(session.viewing) ? 'alreadySelected' : 'selectSeat');
     get('map-analysis-hint').hidden = true;
     for (const picker of [regionPicker, cityPicker, cinemaPicker]) picker.disabled = picker.options.length === 1;
     for (const button of basisButtons) button.disabled = false;
@@ -787,11 +865,8 @@
     get('seat-count').textContent = `${session.selected.size} / ${seatLimit}`;
     clear.disabled = !session.selected.size;
     bookSeats.disabled = !session.selected.size;
-    recentExit.hidden = !session.confirmation;
     previewSelection.disabled = returningToMap;
     previewSelection.textContent = t('navPreview');
-    selectViewing.hidden = !seat || !renderer || session.overview;
-    selectViewing.textContent = t(session.selected.has(session.viewing) ? 'deselectSeat' : 'selectSeat');
     viewport.classList.toggle('empty', !seat && !session.overview);
     viewport.classList.toggle('overview', session.overview);
     canvas.tabIndex = renderer ? 0 : -1;
@@ -962,11 +1037,12 @@
     if (mode !== 'map') canvas.focus({ preventScroll: true });
     else seatButtons.get(hall.demo[0]).focus({ preventScroll: true });
   });
-  selectViewing.addEventListener('click', () => {
+  get('dock-select-seat').addEventListener('click', () => {
     if (session.viewing) toggleSeat(session.viewing, false);
   });
-  get('dock-select-seat').addEventListener('click', () => {
-    if (session.viewing && !session.selected.has(session.viewing)) toggleSeat(session.viewing, false);
+  get('cancel-current-seat').addEventListener('click', () => {
+    clearTimeout(pendingChipClick);
+    if (session.viewing && session.selected.has(session.viewing)) selectAnalysisSeat(session.viewing);
   });
   get('compare-seat').addEventListener('change', event => {
     stopPreviewFlow();
@@ -994,7 +1070,6 @@
     showExitGuide();
   });
   get('exit-back').addEventListener('click', () => showMap());
-  recentExit.addEventListener('click', () => showExitGuide());
   get('exit-analysis').addEventListener('click', () => {
     changeView(exitSeat.value, false);
     showAnalysis();
@@ -1278,6 +1353,7 @@
   for (const chapter of chapters) chapterObserver.observe(chapter);
   const mobileLayout = matchMedia('(max-width: 600px)');
   function mountMobileDock() {
+    get('analysis-map-disclosure').open = !mobileLayout.matches;
     if (mobileLayout.matches) get('mobile-dock-host').append(dock);
     else workspace.after(dock);
   }

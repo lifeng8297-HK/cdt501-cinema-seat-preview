@@ -6,14 +6,14 @@
   <meta name="theme-color" content="#0b0b0c">
   <meta name="description" content="影院选座与三维座位视角的交互原型。" data-i18n-content="description">
   <title>映前 · 影院选座</title>
-  <link rel="stylesheet" href="styles.css?v=26">
+  <link rel="stylesheet" href="styles.css?v=27">
   <script defer src="vendor/opencc.js"></script>
-  <script defer src="i18n.js?v=26"></script>
-  <script defer src="hall-data.js?v=26"></script>
-  <script defer src="auditorium.js?v=26"></script>
-  <script defer src="analysis-view.js?v=26"></script>
-  <script defer src="exit-guide.js?v=26"></script>
-  <script defer src="app.js?v=26"></script>
+  <script defer src="i18n.js?v=27"></script>
+  <script defer src="hall-data.js?v=27"></script>
+  <script defer src="auditorium.js?v=27"></script>
+  <script defer src="analysis-view.js?v=27"></script>
+  <script defer src="exit-guide.js?v=27"></script>
+  <script defer src="app.js?v=27"></script>
 </head>
 <body>
   <header class="topbar">
@@ -38,14 +38,21 @@
         <h1 class="sr-only" data-i18n="heading">影院选座</h1>
       </div>
       <div class="controls">
-        <details class="cinema-directory" id="cinema-directory">
-        <summary data-i18n="changeCinema">切换影院</summary>
+        <button type="button" class="quiet-button" id="open-directory" aria-haspopup="dialog" aria-controls="cinema-directory" data-i18n="changeCinema">切换影院</button>
+        <dialog class="cinema-directory" id="cinema-directory" aria-labelledby="directory-title">
+        <h2 id="directory-title" data-i18n="chooseCinema">选择影厅</h2>
+        <p class="directory-current" id="directory-current"></p>
         <div class="cinema-picker" role="group" aria-label="影院目录" data-i18n-label="directory">
           <label data-i18n="region">地区 <select id="region-picker"></select></label>
           <label data-i18n="city">城市 <select id="city-picker"></select></label>
           <label data-i18n="cinema">影院 <select id="cinema-picker"></select></label>
         </div>
-        </details>
+        <section class="cinema-candidate" aria-live="polite">
+          <h3 id="candidate-name"></h3>
+          <dl><div><dt data-i18n="cinemaFormat">放映制式</dt><dd id="candidate-format"></dd></div><div><dt data-i18n="screenSize">银幕尺寸</dt><dd id="candidate-screen"></dd></div></dl>
+        </section>
+        <div class="directory-actions"><button type="button" class="quiet-button" id="cancel-directory" data-i18n="cancelCinema">取消</button><button type="button" class="book-button" id="confirm-directory" data-i18n="enterCinema">进入影厅</button></div>
+        </dialog>
       </div>
     </div>
 
@@ -108,10 +115,14 @@
           <div class="preview-heading-actions">
             <button type="button" class="quiet-button" id="analysis-seat-picker" aria-controls="map-panel" data-i18n="changeAnalysisSeat">换座</button>
             <button type="button" class="quiet-button" id="analysis-preview" data-i18n="previewSeat">预览此座</button>
+            <button type="button" class="quiet-button" id="analysis-select-seat" data-i18n="selectSeat">选择此座</button>
           </div>
         </div>
         <div id="analysis-view" class="analysis-view">
-          <div id="analysis-seat-map" class="analysis-seat-map" role="group" data-i18n-label="seatMap"></div>
+          <p class="analysis-select-hint" data-i18n="analysisSelectHint">单击查看分析，双击确认选座；也可点击“选择此座”。</p>
+          <p class="analysis-selection-status" id="analysis-selection-status" role="status"></p>
+          <div class="analysis-mobile-picker"><label><span data-i18n="analysisRow">排号</span><select id="analysis-row-picker"></select></label><label><span data-i18n="analysisSeatNumber">座号</span><select id="analysis-number-picker"></select></label></div>
+          <details class="analysis-map-disclosure" id="analysis-map-disclosure" open><summary data-i18n="fullSeatMap">查看全厅座位图</summary><div id="analysis-seat-map" class="analysis-seat-map" role="group" data-i18n-label="seatMap"></div></details>
           <section class="chart" aria-labelledby="plan-heading">
             <div class="chart-heading"><h3 id="plan-heading" data-i18n="planHeading">水平视线</h3><span id="analysis-seat" class="panel-meta"></span></div>
             <canvas id="plan-view" role="img" aria-label="影厅俯视图，显示座位朝向、银幕两端和银幕中心的视线" data-i18n-label="planLabel"></canvas>
@@ -186,17 +197,16 @@
                 <button type="button" class="quiet-button" id="row-back" aria-keyshortcuts="ArrowDown" data-i18n="rowBack"><span aria-hidden="true">↓</span> 后一排</button>
                 <button type="button" class="quiet-button" id="seat-right" aria-keyshortcuts="Shift+ArrowRight" data-i18n="seatRight"><span aria-hidden="true">→</span> 右邻座</button>
               </div>
-              <button type="button" class="quiet-button" id="select-viewing">选此座</button>
               <button type="button" class="quiet-button" id="level-view" data-i18n="levelView">平视</button>
               <button type="button" class="quiet-button" id="reset-view" data-i18n="resetView">回正视角</button>
               <button type="button" class="quiet-button" id="screen-bounce" aria-pressed="true" data-i18n="screenBounce">幕面映光</button>
             </div>
       </details>
       <div class="selection-actions">
-        <button type="button" class="quiet-button" id="recent-exit" aria-controls="exit-guide" data-i18n="recentExit" hidden>上次路线</button>
         <button type="button" class="quiet-button" id="clear-selection" data-i18n="clearSeats">清空</button>
         <button type="button" class="quiet-button" id="preview-selection" aria-controls="perspective-view">预览视角</button>
         <button type="button" class="quiet-button" id="dock-select-seat" hidden data-i18n="selectSeat">选此座</button>
+        <button type="button" class="quiet-button" id="cancel-current-seat" data-i18n="cancelSelection">取消</button>
         <button type="button" class="book-button" id="book-seats" data-i18n="confirmSeats">确认座位</button>
       </div>
     </section>
