@@ -471,8 +471,8 @@ const Auditorium = (() => {
         }
         if (highlight > 0.5 && useTexture > 3.5) {
           float edge = min(min(texCoord.x, 1.0-texCoord.x), min(texCoord.y, 1.0-texCoord.y));
-          vec3 ink = highlight > 1.5 ? vec3(0.90,0.95,1.0) : vec3(0.18,0.48,1.0);
-          base = mix(base, ink, highlight > 1.5 ? 0.25 : 0.55);
+          vec3 ink = highlight > 1.5 ? vec3(0.88,0.90,0.92) : vec3(0.46,0.52,0.58);
+          base = mix(base, ink, highlight > 1.5 ? 0.18 : 0.50);
           base = mix(base, ink, 1.0-smoothstep(0.025,0.055,edge));
         }
         gl_FragColor = vec4(base, 1.0);

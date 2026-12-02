@@ -22,7 +22,7 @@ const ExitGuide = (() => {
     return candidates.length ? candidates.reduce((best, candidate) => candidate.distance < best.distance ? candidate : best) : null;
   }
 
-  function draw(canvas, hall, seats, active, path, progress = 1) {
+  function draw(canvas, hall, seats, active, path, progress = 1, lineProgress = progress) {
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
     const dpi = Math.min(devicePixelRatio || 1, 2);
@@ -65,7 +65,7 @@ const ExitGuide = (() => {
     for (const [x, z] of marks) center(x, z, 3, '#f1f1f1');
     const track = path ? path.points.map(([x, z]) => point(x, z)) : [];
     const partial = [];
-    let remaining = path ? path.distance * Math.max(0, Math.min(1, progress)) : 0;
+    let remaining = path ? path.distance * Math.max(0, Math.min(1, lineProgress)) : 0;
     if (path) partial.push(track[0]);
     let direction = [0, -1];
     if (path) for (let index = 1; index < path.points.length; index++) {
@@ -86,16 +86,30 @@ const ExitGuide = (() => {
     ctx.lineWidth = 6;
     ctx.strokeStyle = '#1d1d1d';
     ctx.stroke();
-
-    if (path && progress < 1 && partial.length > 1) {
-      const [x,y] = partial.at(-1);
-      ctx.save(); ctx.translate(x,y); ctx.rotate(Math.atan2(direction[1], direction[0]));
-      ctx.beginPath(); ctx.moveTo(8,0); ctx.lineTo(-5,-5); ctx.lineTo(-5,5); ctx.closePath();
-      ctx.fillStyle = '#75a9ff'; ctx.fill(); ctx.restore();
-    }
+    // Stroke the route before the arrow starts its own canvas path.
     ctx.lineWidth = 3.5;
     ctx.strokeStyle = '#eeeeee';
     ctx.stroke();
+
+    if (path && progress < 1 && partial.length > 1) {
+      let arrowRemaining = path.distance * Math.max(0, progress);
+      let position = track[0];
+      for (let index = 1; index < path.points.length; index++) {
+        const a = path.points[index-1], b = path.points[index];
+        const length = Math.hypot(b[0]-a[0], b[1]-a[1]);
+        if (!length) continue;
+        const fraction = Math.min(1, arrowRemaining / length);
+        position = [track[index-1][0]+(track[index][0]-track[index-1][0])*fraction, track[index-1][1]+(track[index][1]-track[index-1][1])*fraction];
+        direction = [(b[0]-a[0])/length, (b[1]-a[1])/length];
+        arrowRemaining -= length;
+        if (arrowRemaining <= 0) break;
+      }
+      const [x,y] = position;
+      ctx.save(); ctx.translate(x,y); ctx.rotate(Math.atan2(direction[1], direction[0]));
+      ctx.beginPath(); ctx.moveTo(8,0); ctx.lineTo(-5,-5); ctx.lineTo(-5,5); ctx.closePath();
+      ctx.fillStyle = '#f3f3f3'; ctx.fill();
+      ctx.strokeStyle = '#202124'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.restore();
+    }
 
     for (const exit of exits(hall)) {
       const [x, y] = point(exit.x, exit.z);

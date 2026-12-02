@@ -672,7 +672,10 @@
     get('exit-replay').disabled = false;
     const key = model.id + ':' + seat.id;
     if (exitRouteKey !== key) { exitRouteKey = key; exitAnimationStart = performance.now(); exitProgress = 0; }
-    exitProgress = reduceMotion.matches ? 1 : Math.min(1, (performance.now() - exitAnimationStart) / 3200);
+    const elapsed = Math.max(0, performance.now() - exitAnimationStart);
+    const cycleDuration = 4000;
+    exitProgress = reduceMotion.matches ? 1 : Math.min(1, (elapsed % cycleDuration) / 3200);
+    exitMap.dataset.cycle = String(Math.floor(elapsed / cycleDuration));
     const { exit, distance } = route;
     get('exit-cinema').textContent = venue(model);
     get('exit-summary').textContent = t('exitSummary', exit.id, t('exit' + exit.id), distance.toFixed(1));
@@ -686,9 +689,11 @@
       item.textContent = step;
       return item;
     }));
-    ExitGuide.draw(exitMap, model, seats, seat, route, exitProgress);
+    const lineProgress = reduceMotion.matches ? 1 : Math.min(1, elapsed / 3200);
+    ExitGuide.draw(exitMap, model, seats, seat, route, exitProgress, lineProgress);
+    exitMap.dataset.lineProgress = String(lineProgress);
     exitMap.dataset.progress = String(exitProgress);
-    if (mode === 'exit' && exitProgress < 1) scheduleDraw();
+    if (mode === 'exit' && !reduceMotion.matches) scheduleDraw();
   }
 
   function showExitGuide(record = true) {

@@ -544,15 +544,15 @@ body { background: #0b0b0c; }
 .immersive-stage[data-mode="map"] canvas { opacity: .28; filter: grayscale(1) blur(2px); }
 .immersive-stage[data-mode="preview"] canvas { opacity: 1; filter: grayscale(0) blur(0); }
 .seat { background: #232325; border-color: #46464a; color: #bcbcc2; }
-.seat.selected, .seat.selected:hover { background: #438aff; border-color: #75a9ff; color: #fff; box-shadow: 0 0 12px #438aff20; }
-.seat.viewing { outline-color: #a7caff; }
+.seat.selected, .seat.selected:hover { background: #84909d; border-color: #b4c0cc; color: #f7f9fa; box-shadow: inset 0 1px 0 #ffffff18; }
+.seat.viewing { outline-color: #ced5dd; }
 .key.available { background: #232325; border-color: #46464a; }
-.key.selected { background: #438aff; border-color: #75a9ff; }
-.seat-chip[aria-current="true"] { border-color: #75a9ff; background: #438aff22; }
-.world-seat { background: #438aff; color: #fff; box-shadow: 0 0 16px #438aff30; }
-.world-seat::after { background: #438aff; }
-.view-seat::before { background: #75a9ff; }
-.chart-key .center-key { border-top-color: #8bb8ff; }
+.key.selected { background: #84909d; border-color: #b4c0cc; }
+.seat-chip[aria-current="true"] { border-color: #b4c0cc; background: #84909d22; }
+.world-seat { background: #697582; color: #fff; box-shadow: 0 3px 12px #0004; }
+.world-seat::after { background: #697582; }
+.view-seat::before { background: #acb8c4; }
+.chart-key .center-key { border-top-color: #9eafc1; }
 .lens-options { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; width: 100%; padding-bottom: 12px; margin-bottom: 4px; border-bottom: 1px solid #ffffff16; }
 .lens-options span { width: 100%; padding-top: 3px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .film-options { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; width: 100%; padding-bottom: 10px; }
@@ -562,7 +562,7 @@ body { background: #0b0b0c; }
 .mobile-dock-host { display: none; }
 .analysis-seat-map { grid-column: 1 / -1; overflow: auto; max-height: 320px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
 .analysis-seat-map .seat-grid { --seat-min: 22px; --seat-max: 27px; --seat-gap: 4px; --row-label-width: 20px; }
-.analysis-seat-map .seat.viewing { outline: 2px solid #f4d28a; outline-offset: 1px; }
+.analysis-seat-map .seat.viewing { outline: 2px solid #ded4bf; outline-offset: 1px; }
 #language-switch { background-color: #222225; font-size: 12px; max-width: 124px; }
 #exit-replay { align-self: flex-start; margin-bottom: 12px; }
 .dock-current-seat { margin: 0 0 4px; font-size: 13px; color: var(--ink); font-weight: 650; white-space: nowrap; }

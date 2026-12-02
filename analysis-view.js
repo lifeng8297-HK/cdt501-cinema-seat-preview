@@ -1,8 +1,8 @@
 const AnalysisView = (() => {
-  const centerColor = '#8bb8ff';
+  const centerColor = '#9eafc1';
   const subtitleColor = '#edc579';
   const referenceColor = '#b0b0b0';
-  const activeColor = '#75a9ff';
+  const activeColor = '#acb8c4';
   const fields = new WeakMap();
 
   function surface(canvas) {
