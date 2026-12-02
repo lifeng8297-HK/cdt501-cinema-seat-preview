@@ -24,6 +24,9 @@
   let lighting = 0;
   let screenBounce = true;
   let drag;
+  let hoveredSeat, pendingSeatClick, lastSeatClick, pendingSeatAction;
+  const clickDelay = 550;
+  let exitAnimationStart = 0, exitProgress = 1, exitRouteKey = '';
   let renderer;
   let screenImage;
   let imageRequest = 0;
@@ -206,6 +209,7 @@
         button.type = 'button';
         button.className = 'seat';
         button.textContent = seat.number;
+        button.dataset.seat = seat.id;
         button.style.gridColumn = seat.slot + 1;
         button.addEventListener('click', () => {
           if (inspectFromAnalysis) {
@@ -225,6 +229,18 @@
     grid.style.setProperty('--rows', hall.rows.length);
     grid.style.setProperty('--map-spacing', `calc(2 * var(--row-label-width) + ${hall.columns + 1} * var(--seat-gap))`);
     grid.replaceChildren(rows);
+    const analysisMap = get('analysis-seat-map');
+    analysisMap.replaceChildren(grid.cloneNode(true));
+    analysisMap.firstElementChild.removeAttribute('id');
+    analysisMap.firstElementChild.removeAttribute('aria-describedby');
+    for (const button of analysisMap.querySelectorAll('button')) {
+      button.addEventListener('click', () => {
+        session.overview = false;
+        session.side = false;
+        changeView(button.dataset.seat, false);
+        render();
+      });
+    }
     localizeSeatMap();
     seatScroll.scrollLeft = Math.max(0, (seatScroll.scrollWidth - seatScroll.clientWidth) / 2);
     seatScroll.scrollTop = 0;
@@ -242,6 +258,10 @@
       const label = seatLabel(seat);
       button.setAttribute('aria-label', label);
       button.title = t('seatDetails', label, seat.floor.toFixed(2), (seat.floor + hall.eyeHeight).toFixed(2));
+    }
+    for (const button of get('analysis-seat-map').querySelectorAll('button')) {
+      button.setAttribute('aria-label', seatLabel(hall.seatMap.get(button.dataset.seat)));
+      button.title = button.getAttribute('aria-label');
     }
   }
 
@@ -333,6 +353,8 @@
 
   function moveCamera(animate) {
     const next = cameraPose();
+    hoveredSeat = undefined;
+    next.yaw = pose.yaw + Math.atan2(Math.sin(next.yaw - pose.yaw), Math.cos(next.yaw - pose.yaw));
     basePose = next;
     yawAim = next.yaw;
     pitchAim = next.pitch;
@@ -400,6 +422,8 @@
   function changeHall(option, updateLocation = true) {
     if (hall === option) return;
     stopPreviewFlow();
+    clearTimeout(pendingSeatClick);
+    lastSeatClick = undefined;
     const changingCinema = hall.caseId !== option.caseId;
     const changingProfile = hall.id !== option.id;
     hall = option;
@@ -490,7 +514,7 @@
   }
 
   function recenter() {
-    turn(basePose.yaw, basePose.pitch);
+    turn(yawAim + Math.atan2(Math.sin(basePose.yaw-yawAim), Math.cos(basePose.yaw-yawAim)), basePose.pitch);
   }
 
   function inspectSeat(seat) {
@@ -535,6 +559,8 @@
   }
 
   function stopPreviewFlow() {
+    clearTimeout(pendingSeatClick);
+    lastSeatClick = undefined;
     manualCamera = true;
     clearTimeout(previewTimer);
     previewIntro = false;
@@ -635,6 +661,18 @@
     const { hall: model, seats } = session.confirmation;
     const seat = model.seatMap.get(exitSeat.value);
     const route = ExitGuide.route(model, seat);
+    if (!route) {
+      exitMap.dataset.progress = '0';
+      get('exit-summary').textContent = t('noExitRoute');
+      get('exit-steps').replaceChildren();
+      get('exit-replay').disabled = true;
+      ExitGuide.draw(exitMap, model, seats, seat, null);
+      return;
+    }
+    get('exit-replay').disabled = false;
+    const key = model.id + ':' + seat.id;
+    if (exitRouteKey !== key) { exitRouteKey = key; exitAnimationStart = performance.now(); exitProgress = 0; }
+    exitProgress = reduceMotion.matches ? 1 : Math.min(1, (performance.now() - exitAnimationStart) / 3200);
     const { exit, distance } = route;
     get('exit-cinema').textContent = venue(model);
     get('exit-summary').textContent = t('exitSummary', exit.id, t('exit' + exit.id), distance.toFixed(1));
@@ -648,13 +686,16 @@
       item.textContent = step;
       return item;
     }));
-    ExitGuide.draw(exitMap, model, seats, seat, route);
+    ExitGuide.draw(exitMap, model, seats, seat, route, exitProgress);
+    exitMap.dataset.progress = String(exitProgress);
+    if (mode === 'exit' && exitProgress < 1) scheduleDraw();
   }
 
   function showExitGuide(record = true) {
     if (!session.confirmation) return;
     const entering = mode !== 'exit';
     stopPreviewFlow();
+    exitRouteKey = '';
     travel = undefined;
     const { seats, origin } = session.confirmation;
     exitSeat.replaceChildren(...seats.map(seat => new Option(seatLabel(seat), seat.id)));
@@ -687,8 +728,9 @@
     comparing.hidden = !focusedPreview || comparisonIds.length < 2;
     get('dock-current-seat').hidden = !focusedPreview || !seat;
     get('dock-current-seat').textContent = seat ? t('currentPreview', seatLabel(seat)) : '';
-    get('dock-select-seat').hidden = !focusedPreview || !seat || session.overview || session.selected.has(session.viewing);
-    get('dock-select-seat').disabled = session.selected.size >= seatLimit;
+    get('dock-select-seat').hidden = !focusedPreview || !seat || session.overview;
+    get('dock-select-seat').textContent = t(session.selected.has(session.viewing) ? 'alreadySelected' : 'selectSeat');
+    get('dock-select-seat').disabled = session.selected.has(session.viewing) || session.selected.size >= seatLimit;
     workspace.classList.remove('map-only', 'focused-preview', 'show-elevations');
     workspace.classList.toggle('wide-map', hall.columns > 12);
     workspace.hidden = false;
@@ -724,6 +766,12 @@
       else button.removeAttribute('aria-current');
       button.classList.toggle('selected', session.selected.has(id));
       button.classList.toggle('viewing', previewing && id === session.viewing);
+    }
+    for (const button of get('analysis-seat-map').querySelectorAll('button')) {
+      button.classList.toggle('selected', session.selected.has(button.dataset.seat));
+      button.classList.toggle('viewing', session.viewing === button.dataset.seat);
+      button.setAttribute('aria-pressed', String(session.selected.has(button.dataset.seat)));
+      if (session.viewing === button.dataset.seat) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current');
     }
     get('map').setAttribute('aria-label', t('seatMapLabel', isEnglish() ? venue(hall) : hall.label));
     get('map-meta').textContent = t(hall.basis === 'workbook' ? 'mapModelCount' : 'mapSeatCount', hall.rows.length, hall.seatMap.size);
@@ -806,7 +854,7 @@
     const seat = hall.seatMap.get(session.viewing);
     AnalysisView.plan(plan, hall, session.selected, seat, acoustics.checked);
     AnalysisView.profile(profile, hall, seat, seat && Auditorium.sightline(hall, seat));
-    if (session.confirmation) drawExitRoute();
+    if (session.confirmation && mode === 'exit') drawExitRoute();
     if (!renderer || !sceneVisible) return;
     const elapsed = Math.min(64, now - (lastDraw ?? now - 16));
     lastDraw = now;
@@ -833,7 +881,7 @@
     const dimming = !reduceMotion.matches && Math.abs(lighting - targetLighting) > 0.004;
     lighting = dimming ? lighting + (targetLighting - lighting) * (1 - Math.exp(-elapsed / 70)) : targetLighting;
     const moving = Boolean(travel || aiming || drag?.moved) && !reduceMotion.matches;
-    const marker = renderer.draw(hall, pose, moving, hall.seatMap.get(session.viewing), lighting, screenBounce);
+    const marker = renderer.draw(hall, pose, moving, hall.seatMap.get(session.viewing), lighting, screenBounce, session.selected, hoveredSeat?.id);
     if (previewIntro) {
       previewIntro = false;
       previewTimer = setTimeout(() => {
@@ -855,7 +903,9 @@
   }
 
   function turn(yaw, pitch = pitchAim) {
-    yawAim = Math.max(-1.23, Math.min(1.23, yaw));
+    hoveredSeat = undefined;
+    canvas.style.cursor = 'grab';
+    yawAim = yaw;
     pitchAim = Math.max(-0.85, Math.min(1.30, pitch));
     scheduleDraw();
   }
@@ -874,8 +924,8 @@
     if (mode === 'preview' && view === '3d') reveal(preview, renderer ? canvas : previewTitle);
     else enterPreview(mode !== 'map');
   });
-  languageSwitch.addEventListener('click', () => {
-    CinemaLanguage.select(isEnglish() ? 'zh' : 'en');
+  languageSwitch.addEventListener('change', () => {
+    CinemaLanguage.select(languageSwitch.value);
     CinemaLanguage.apply();
     syncCinemaPickers();
     localizeSeatMap();
@@ -948,6 +998,7 @@
     session.confirmation.origin = exitSeat.value;
     drawExitRoute();
   });
+  get('exit-replay').addEventListener('click', () => { exitRouteKey = ''; drawExitRoute(); });
   window.addEventListener('popstate', () => {
     const route = new URL(location.href);
     const { searchParams, hash } = route;
@@ -1013,7 +1064,7 @@
       render();
     });
   }
-  levelView.addEventListener('click', () => turn(basePose.yaw, 0));
+  levelView.addEventListener('click', () => turn(yawAim, 0));
   riseMargin.addEventListener('change', () => {
     const option = Auditorium.withExtraClearance(hall, Number(riseMargin.value));
     halls.set(option.id, option);
@@ -1080,9 +1131,14 @@
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener('pointermove', event => {
-    if (drag?.id !== event.pointerId) return;
+    if (drag?.id !== event.pointerId) {
+      const hit = renderer?.pickSeat(hall, event.clientX, event.clientY, session.overview ? undefined : session.viewing);
+      if (hit?.id !== hoveredSeat?.id) { hoveredSeat = hit; scheduleDraw(); }
+      canvas.style.cursor = hit ? 'pointer' : 'grab';
+      return;
+    }
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
-    if (Math.hypot(dx, dy) > 6) drag.moved = true;
+    if (Math.hypot(dx, dy) > 6) { drag.moved = true; clearTimeout(pendingSeatClick); lastSeatClick = undefined; hoveredSeat = undefined; canvas.style.cursor = 'grabbing'; }
     if (drag.moved && session.viewing && !session.overview) {
       turn(drag.yaw - dx * 0.0048, drag.pitch + dy * 0.0040);
     }
@@ -1093,10 +1149,28 @@
     drag = undefined;
     if (!moved) {
       const hit = renderer?.pickSeat(hall, event.clientX, event.clientY, session.overview ? undefined : session.viewing);
-      if (hit) inspectSeat(hit);
+      if (hit) {
+        if (lastSeatClick?.id === hit.id && performance.now() - lastSeatClick.time < clickDelay) {
+          clearTimeout(pendingSeatClick);
+          lastSeatClick = undefined;
+          inspectSeat(hit);
+        } else {
+          if (lastSeatClick && lastSeatClick.id !== hit.id) pendingSeatAction?.();
+          clearTimeout(pendingSeatClick);
+          const model = hall;
+          lastSeatClick = { id: hit.id, time: performance.now() };
+          pendingSeatAction = () => {
+            lastSeatClick = undefined;
+            if (hall === model && !session.selected.has(hit.id)) toggleSeat(hit.id, false);
+          };
+          pendingSeatClick = setTimeout(pendingSeatAction, clickDelay);
+        }
+      }
     }
     scheduleDraw();
   });
+  canvas.addEventListener('pointerleave', () => { hoveredSeat = undefined; canvas.style.cursor = 'grab'; scheduleDraw(); });
+  canvas.addEventListener('pointercancel', () => { drag = undefined; clearTimeout(pendingSeatClick); lastSeatClick = undefined; });
   canvas.addEventListener('lostpointercapture', () => {
     drag = undefined;
     scheduleDraw();

@@ -560,6 +560,11 @@ body { background: #0b0b0c; }
 .map-heading-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .mobile-map-zoom { display: none; }
 .mobile-dock-host { display: none; }
+.analysis-seat-map { grid-column: 1 / -1; overflow: auto; max-height: 320px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.analysis-seat-map .seat-grid { --seat-min: 22px; --seat-max: 27px; --seat-gap: 4px; --row-label-width: 20px; }
+.analysis-seat-map .seat.viewing { outline: 2px solid #f4d28a; outline-offset: 1px; }
+#language-switch { background-color: #222225; font-size: 12px; max-width: 124px; }
+#exit-replay { align-self: flex-start; margin-bottom: 12px; }
 .dock-current-seat { margin: 0 0 4px; font-size: 13px; color: var(--ink); font-weight: 650; white-space: nowrap; }
 .compare-seat { max-width: 150px; min-width: 0; padding: 8px 10px; border: 1px solid #ffffff24; border-radius: 999px; background: #222225; color: var(--ink); font: inherit; font-size: 12px; }
 .selection[data-context="preview"] { width: min(calc(100% - 28px), 840px); }

@@ -230,8 +230,10 @@ const Auditorium = (() => {
       }
     }
     const rowEnds = [vertices.length / 12];
+    const seatRanges = new Map();
     for (const [index, row] of rows.entries()) {
       for (const seat of row) {
+        const seatStart = vertices.length / 12;
         const { x, z, floor } = seat;
         const charcoal = fabric[0] * 0.2126 + fabric[1] * 0.7152 + fabric[2] * 0.0722;
         const textile = shade([charcoal * 0.79, charcoal * 0.78, charcoal * 0.76], index % 2 === 0 ? 1.08 : 0.95);
@@ -249,10 +251,11 @@ const Auditorium = (() => {
         for (const direction of [-1, 1]) {
           cushion(x + direction * chairWidth * 0.50, floor + 0.58, z - 0.06, 0.065, cushionDepth - 0.09, 0.10, dark, true);
         }
+        seatRanges.set(seat.id, [seatStart, vertices.length / 12 - seatStart]);
       }
       rowEnds.push(vertices.length / 12);
     }
-    return { vertices: new Float32Array(vertices), rowEnds };
+    return { vertices: new Float32Array(vertices), rowEnds, seatRanges };
   }
 
   function makeFilmFrame(screen, image) {
@@ -395,6 +398,7 @@ const Auditorium = (() => {
       uniform vec3 screenPatches[6];
       uniform vec3 screenGeometry;
       uniform float bounceStrength;
+      uniform float highlight;
       uniform highp vec3 eye;
       varying vec3 tint, worldPosition, worldNormal;
       varying vec2 texCoord;
@@ -465,6 +469,12 @@ const Auditorium = (() => {
           float haze = clamp(depthFromSeat * 0.004, 0.0, 0.15);
           base = mix(base, vec3(0.049, 0.055, 0.066), haze);
         }
+        if (highlight > 0.5 && useTexture > 3.5) {
+          float edge = min(min(texCoord.x, 1.0-texCoord.x), min(texCoord.y, 1.0-texCoord.y));
+          vec3 ink = highlight > 1.5 ? vec3(0.90,0.95,1.0) : vec3(0.18,0.48,1.0);
+          base = mix(base, ink, highlight > 1.5 ? 0.25 : 0.55);
+          base = mix(base, ink, 1.0-smoothstep(0.025,0.055,edge));
+        }
         gl_FragColor = vec4(base, 1.0);
       }
     `);
@@ -496,7 +506,8 @@ const Auditorium = (() => {
     gl.enable(gl.CULL_FACE);
     gl.clearColor(0.025, 0.025, 0.028, 1);
 
-    let rowEnds;
+    const highlightUniform = gl.getUniformLocation(program, 'highlight');
+    let rowEnds, seatRanges;
     let renderedHall;
     let renderedEnglish;
     let filmImage;
@@ -505,7 +516,7 @@ const Auditorium = (() => {
     let camera;
     const roomAssets = new Map();
     function setHall(hall) {
-      const english = CinemaLanguage.isEnglish();
+      const english = document.documentElement.lang;
       if (renderedHall === hall && renderedEnglish === english && renderedRevision === filmRevision) return;
       const assets = roomAssets.get(hall) ?? { mesh: buildRoom(hall), frames: new Map() };
       roomAssets.delete(hall);
@@ -518,6 +529,7 @@ const Auditorium = (() => {
         gl.uniform1f(uniforms.screenHeight, hall.screen.bottom + hall.screen.height / 2);
         gl.uniform3f(uniforms.screenGeometry, hall.screen.width, hall.screen.height, hall.screen.z);
         rowEnds = mesh.rowEnds;
+        seatRanges = mesh.seatRanges;
       }
       if (!frames.has(english)) frames.set(english, makeFilmFrame(hall.screen, filmImage));
       const frame = frames.get(english);
@@ -540,7 +552,7 @@ const Auditorium = (() => {
       renderedRevision = filmRevision;
     }
 
-    function draw(hall, pose, moving, seat, screening = 0, screenBounce = true) {
+    function draw(hall, pose, moving, seat, screening = 0, screenBounce = true, selected = new Set(), hovered) {
       const { clientWidth, clientHeight } = canvas;
       if (!clientWidth || !clientHeight || gl.isContextLost()) return;
       setHall(hall);
@@ -586,7 +598,17 @@ const Auditorium = (() => {
         const firstHidden = hall.rows.findIndex(([seat]) => seat.z - hall.spacing / 2 > backLimit);
         if (firstHidden >= 0) visibleRows = firstHidden;
       }
+      gl.uniform1f(highlightUniform, 0);
       gl.drawArrays(gl.TRIANGLES, 0, rowEnds[visibleRows]);
+      gl.depthFunc(gl.LEQUAL);
+      for (const id of new Set([...selected, hovered].filter(Boolean))) {
+        const range = seatRanges.get(id);
+        if (!range) continue;
+        gl.uniform1f(highlightUniform, id === hovered ? 2 : 1);
+        gl.drawArrays(gl.TRIANGLES, ...range);
+      }
+      gl.depthFunc(gl.LESS);
+      gl.uniform1f(highlightUniform, 0);
       camera = { hall, eye: [x, y, z], forward, right, up, aspect, magnification, visibleRows };
 
       if (!seat || overhead < 0.08) return;

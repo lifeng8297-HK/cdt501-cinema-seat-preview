@@ -15,6 +15,9 @@ const CinemaLanguage = (() => {
     cinema: ['影院', 'Cinema'],
     cinemaViews: ['影院页面', 'Cinema views'],
     viewControls: ['视角控制', 'View controls'],
+    replayRoute: ['重播路线', 'Replay route'],
+    noExitRoute: ['当前起点没有可达出口，请更换起点或查看现场指引。', 'No reachable exit from this seat. Choose another start or follow on-site signs.'],
+    alreadySelected: ['已选', 'Selected'],
     enlargeMap: ['放大选座', 'Enlarge seats'],
     fitMap: ['适应全图', 'Fit all seats'],
     compareSeat: ['切换比较座位', 'Compare selected seats'],
@@ -75,8 +78,8 @@ const CinemaLanguage = (() => {
     ],
     emptyView: ['选一个座位，即可预览视角', 'Choose a seat to preview its view'],
     viewError: ['当前浏览器无法渲染三维影厅。仍可使用俯视分析。', '3D is unavailable in this browser. You can still use Sightline analysis.'],
-    overviewTip: ['滚轮缩放 · 点座入座', 'Scroll to zoom · Select a seat to enter'],
-    seatTip: ['点座换位 · 拖动环视', 'Select a seat to move · Drag to look around'],
+    overviewTip: ['单击选座 · 双击入座 · 滚轮缩放', 'Click to select · Double-click to enter · Scroll to zoom'],
+    seatTip: ['单击选座 · 双击换位 · 拖动环视', 'Click to select · Double-click to move · Drag to look around'],
     overview: ['影厅总览', 'Auditorium overview'],
     sideView: ['斜侧 · 台阶', 'Side view · Row elevations'],
     showSideView: ['斜侧看台阶', 'Show row elevations'],
@@ -272,14 +275,18 @@ const CinemaLanguage = (() => {
   } catch {
     // An explicit URL still works when browser storage is unavailable.
   }
-  let language = ['zh', 'en'].includes(requested) ? requested : saved === 'en' ? 'en' : 'zh';
+  const languages = ['zh', 'zh-Hant', 'en'];
+  let language = languages.includes(requested) ? requested : languages.includes(saved) ? saved : 'zh';
+  const toTraditional = OpenCC.Converter({ from: 'cn', to: 'tw' });
+  const localize = value => language === 'zh-Hant' ? toTraditional(String(value)) : value;
   const isEnglish = () => language === 'en';
 
   function t(key, ...values) {
-    return messages[key][Number(isEnglish())].replace(/\{(\d+)\}/g, (_, index) => values[index]);
+    return localize(messages[key][Number(isEnglish())].replace(/\{(\d+)\}/g, (_, index) => values[index]));
   }
 
   function select(value) {
+    if (!languages.includes(value)) return;
     language = value;
     const url = new URL(location.href);
     url.searchParams.set('lang', value);
@@ -292,11 +299,11 @@ const CinemaLanguage = (() => {
   }
 
   function apply() {
-    document.documentElement.lang = isEnglish() ? 'en' : 'zh-CN';
+    document.documentElement.lang = isEnglish() ? 'en' : language === 'zh-Hant' ? 'zh-Hant' : 'zh-CN';
     document.title = t('title');
     for (const element of document.querySelectorAll('[data-i18n]')) {
       const source = Array.from(element.childNodes).find(node => node.nodeType === Node.TEXT_NODE && node.data.trim());
-      source.data = t(element.dataset.i18n);
+      if (source) source.data = t(element.dataset.i18n);
     }
     for (const [attribute, dataset, target] of [
       ['data-i18n-label', 'i18nLabel', 'aria-label'],
@@ -307,9 +314,8 @@ const CinemaLanguage = (() => {
       }
     }
     const button = document.getElementById('language-switch');
-    button.textContent = isEnglish() ? '中文' : 'English';
-    button.lang = isEnglish() ? 'zh-CN' : 'en';
-    button.setAttribute('aria-label', isEnglish() ? '切换到中文' : 'Switch to English');
+    button.value = language;
+    button.setAttribute('aria-label', isEnglish() ? 'Language' : localize('语言'));
   }
 
   function screenNote(hall) {
@@ -340,9 +346,10 @@ const CinemaLanguage = (() => {
   }
 
   return {
-    t, select, apply, isEnglish, screenNote, seatNote,
-    place: name => isEnglish() ? places[name] ?? name : name,
-    venue: hall => isEnglish() ? venues[hall.caseId] ?? hall.name : hall.name,
-    format: name => isEnglish() ? formats[name] ?? name : name
+    t, select, apply, isEnglish, localize,
+    screenNote: hall => localize(screenNote(hall)), seatNote: hall => localize(seatNote(hall)),
+    place: name => localize(isEnglish() ? places[name] ?? name : name),
+    venue: hall => localize(isEnglish() ? venues[hall.caseId] ?? hall.name : hall.name),
+    format: name => localize(isEnglish() ? formats[name] ?? name : name)
   };
 })();
